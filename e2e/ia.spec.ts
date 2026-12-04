@@ -85,3 +85,25 @@ test('el menú lateral se pliega a solo iconos en computador y lo recuerda', asy
   await page.getByRole('button', { name: menu.desplegar }).click()
   await expect(lateral.getByText(menu.contactos, { exact: true })).toBeVisible()
 })
+
+test('Configuración muestra al Dueño el paso a paso para conectar Zernio, con la dirección del webhook', async ({ page }) => {
+  const guia = config.textos.guiaZernio
+  await page.goto('/configuracion')
+  await expect(page.getByRole('heading', { name: guia.titulo })).toBeVisible()
+  for (const paso of Object.values(guia.pasos)) {
+    await expect(page.getByRole('heading', { name: paso.titulo })).toBeVisible()
+  }
+  await expect(page.getByText(/\/functions\/v1\/zernio-webhook$/)).toBeVisible()
+  // El botón del paso 4 lleva a Canales
+  await page.getByRole('button', { name: guia.pasos.canales.boton }).click()
+  await expect(page).toHaveURL(/\/canales$/)
+})
+
+test.describe('como Agente', () => {
+  test.use({ storageState: sesion('agente') })
+  test('el Agente no ve el paso a paso de Zernio en Configuración', async ({ page }) => {
+    await page.goto('/configuracion')
+    await expect(page.getByRole('heading', { name: config.textos.configuracion.titulo })).toBeVisible()
+    await expect(page.getByRole('heading', { name: config.textos.guiaZernio.titulo })).toHaveCount(0)
+  })
+})

@@ -3,6 +3,7 @@ import { Aviso } from '../components/Aviso'
 import { Boton } from '../components/Boton'
 import { Campo } from '../components/Campo'
 import { EncabezadoPagina } from '../components/EncabezadoPagina'
+import { GuiaZernio } from '../components/GuiaZernio'
 import { Tarjeta } from '../components/Tarjeta'
 import { config } from '../config'
 import { cambiarPassword, useAuth } from '../lib/auth'
@@ -20,9 +21,11 @@ type Resultado = { tipo: 'exito' | 'error'; texto: string } | null
  * 2) Cambio de contraseña
  * 3) Mi negocio: nombre del negocio activo (tabla `negocios`, permiso negocio.editar)
  * 4) Marca de la app (solo lectura, viene de src/config.ts)
+ * 5) Paso a paso para conectar Zernio (solo el Dueño)
  */
 export function Configuracion() {
   const textos = config.textos.configuracion
+  const { puede } = useNegocio()
   return (
     <>
       <EncabezadoPagina titulo={textos.titulo} descripcion={textos.descripcion} />
@@ -31,6 +34,8 @@ export function Configuracion() {
         <FormularioPassword />
         <MiNegocio />
         <DatosNegocio />
+        {/* Paso a paso para conectar Zernio: solo quien administra los canales (el Dueño) */}
+        {puede('canales.ver') && <GuiaZernio />}
       </div>
     </>
   )
