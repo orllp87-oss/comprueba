@@ -1,0 +1,29 @@
+<!--
+  Correo de invitación al equipo (Supabase Auth -> plantilla "Invite user").
+
+  • En local lo usa automáticamente (ver supabase/config.toml).
+  • En la nube: Supabase -> Authentication -> Emails -> "Invite user",
+    pega este contenido. (En proyectos gratis nuevos, personalizar
+    plantillas requiere configurar un SMTP propio.)
+
+  Variables disponibles:
+    {{ .ConfirmationURL }}       -> enlace para aceptar la invitación
+    {{ .Data.negocio_nombre }}   -> nombre del negocio que invita
+
+  Cambia el color del botón (#111827) por el color principal de tu marca.
+-->
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; color: #1f2937;">
+  <h2 style="margin: 0 0 12px; font-size: 22px;">Te invitaron a unirte a {{ .Data.negocio_nombre }}</h2>
+  <p style="margin: 0 0 20px; font-size: 15px; line-height: 1.5;">
+    Abre el enlace para crear tu contraseña y entrar al equipo.
+  </p>
+  <p style="margin: 0 0 24px;">
+    <a href="{{ .ConfirmationURL }}"
+       style="display: inline-block; background: #111827; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 22px; border-radius: 10px;">
+      Aceptar invitación
+    </a>
+  </p>
+  <p style="margin: 0; font-size: 13px; color: #6b7280;">
+    Si no esperabas esta invitación, puedes ignorar este correo.
+  </p>
+</div>

@@ -1,0 +1,280 @@
+/*
+  Estilos de la pantalla de acceso (login y registro) de Viviendo de IA.
+  Diseño "deslizante": al cambiar entre iniciar sesión y crear cuenta,
+  el panel morado se desliza de un lado al otro.
+
+  Todo está dentro de la clase .acceso para no afectar al resto de la app.
+  Los colores salen de src/config.ts (variables --marca-...). No uses colores fijos aquí:
+  si cambias los colores en config.ts, toda la pantalla de acceso cambia con ellos.
+*/
+.acceso,
+.acceso * {
+  box-sizing: border-box;
+}
+
+.acceso {
+  /*
+    Tonos de la pantalla, calculados a partir del color primario de la marca.
+    color-mix mezcla un poco del primario con blanco o gris neutro, así los grises
+    toman el tinte de la marca (morado con VIA, verde si la marca es verde, etc.).
+  */
+  --acceso-texto: color-mix(in srgb, var(--marca-primario) 20%, #1a1a1a); /* títulos y lo que se escribe */
+  --acceso-texto-suave: color-mix(in srgb, var(--marca-primario) 12%, #6b6b6b); /* subtítulos */
+  --acceso-icono: color-mix(in srgb, var(--marca-primario) 15%, #808080); /* íconos de los campos */
+  --acceso-placeholder: color-mix(in srgb, var(--marca-primario) 10%, #a8a8a8); /* texto de ayuda */
+  --acceso-campo: color-mix(in srgb, var(--marca-primario) 6%, #ffffff); /* fondo de los campos */
+  --acceso-campo-activo: color-mix(in srgb, var(--marca-primario) 10%, #ffffff); /* campo seleccionado */
+
+  font-family: var(--font-sans); /* la misma tipografía de toda la app (src/index.css) */
+  /* Degradado de la marca: de un tono muy oscuro del primario, al primario y al secundario */
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--marca-primario) 25%, #0a0612) 0%,
+    var(--marca-primario) 55%,
+    var(--marca-secundario) 100%
+  );
+  min-height: 100dvh;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.acceso-caja {
+  position: relative;
+  width: 100%;
+  max-width: 920px;
+  /* Alto suficiente para el registro (4 campos) más un mensaje de error */
+  height: 620px;
+  background: #fff;
+  border-radius: 24px;
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.acceso-formularios {
+  position: absolute;
+  inset: 0;
+}
+
+.acceso-cambio {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  left: 75%;
+  width: 50%;
+  transition: 1s 0.7s ease-in-out;
+  display: grid;
+  grid-template-columns: 1fr;
+  z-index: 5;
+}
+
+.acceso-form {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding: 0 4rem;
+  transition: all 0.2s 0.7s;
+  overflow: hidden;
+  grid-column: 1 / 2;
+  grid-row: 1 / 2;
+}
+
+.acceso-form.registro { opacity: 0; z-index: 1; pointer-events: none; }
+.acceso-form.login { z-index: 2; }
+
+.acceso-logo {
+  height: 44px;
+  width: auto;
+  margin-bottom: 18px;
+}
+
+.acceso-titulo {
+  font-size: 2rem;
+  color: var(--acceso-texto);
+  margin-bottom: 4px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.acceso-subtitulo {
+  font-size: 0.9rem;
+  color: var(--acceso-texto-suave);
+  margin-bottom: 14px;
+  text-align: center;
+}
+
+.acceso-campo {
+  max-width: 380px;
+  width: 100%;
+  background-color: var(--acceso-campo);
+  margin: 8px 0;
+  height: 52px;
+  border-radius: 52px;
+  display: grid;
+  grid-template-columns: 15% 85%;
+  align-items: center;
+  padding: 0 0.4rem;
+  transition: 0.3s;
+}
+
+.acceso-campo:focus-within {
+  background-color: var(--acceso-campo-activo);
+  box-shadow: 0 0 0 2px var(--marca-primario);
+}
+
+.acceso-campo svg {
+  justify-self: center;
+  width: 20px;
+  height: 20px;
+  color: var(--acceso-icono);
+}
+
+.acceso-campo input {
+  background: none;
+  outline: none;
+  border: none;
+  font-weight: 500;
+  font-size: 1rem;
+  color: var(--acceso-texto);
+  width: 100%;
+  padding-right: 1rem;
+}
+
+.acceso-campo input::placeholder { color: var(--acceso-placeholder); font-weight: 400; }
+
+.acceso-aviso {
+  max-width: 380px;
+  width: 100%;
+  margin: 6px 0;
+}
+
+.acceso-boton {
+  min-width: 160px;
+  padding: 0 1.5rem;
+  background: linear-gradient(135deg, var(--marca-primario), var(--marca-secundario));
+  border: none;
+  outline: none;
+  height: 48px;
+  border-radius: 48px;
+  color: var(--marca-primario-texto);
+  text-transform: uppercase;
+  font-weight: 600;
+  margin: 12px 0;
+  cursor: pointer;
+  transition: 0.3s;
+  font-size: 0.9rem;
+  letter-spacing: 0.03em;
+}
+
+.acceso-boton:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--marca-primario) 45%, transparent);
+}
+
+.acceso-boton:disabled { opacity: 0.7; cursor: wait; }
+
+.acceso-paneles {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.acceso-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-around;
+  text-align: center;
+  z-index: 6;
+}
+
+.acceso-panel.izquierdo { pointer-events: all; padding: 3rem 17% 2rem 12%; }
+.acceso-panel.derecho { pointer-events: none; padding: 3rem 12% 2rem 17%; }
+
+/* Texto encima del panel de color: usa el "texto sobre primario" de config.ts */
+.acceso-panel .contenido {
+  color: var(--marca-primario-texto);
+  transition: transform 0.9s ease-in-out;
+  transition-delay: 0.6s;
+}
+
+.acceso-panel h3 { font-weight: 700; line-height: 1.1; font-size: 1.6rem; margin-bottom: 10px; }
+.acceso-panel p { font-size: 0.95rem; padding: 0.7rem 0; opacity: 0.92; }
+
+.acceso-boton.transparente {
+  margin: 0;
+  background: none;
+  border: 2px solid var(--marca-primario-texto);
+  min-width: 140px;
+  height: 42px;
+  font-size: 0.8rem;
+}
+
+.acceso-boton.transparente:hover { background: color-mix(in srgb, var(--marca-primario-texto) 12%, transparent); }
+
+.acceso-panel.derecho .contenido { transform: translateX(800px); }
+
+/* Círculo morado que se desliza */
+.acceso-caja::before {
+  content: '';
+  position: absolute;
+  height: 2000px;
+  width: 2000px;
+  top: -10%;
+  right: 48%;
+  transform: translateY(-50%);
+  background: linear-gradient(-45deg, var(--marca-primario) 0%, var(--marca-secundario) 100%);
+  transition: 1.8s ease-in-out;
+  border-radius: 50%;
+  z-index: 6;
+}
+
+/* ---- Modo registro ---- */
+.acceso-caja.modo-registro::before { transform: translate(100%, -50%); right: 52%; }
+.acceso-caja.modo-registro .acceso-panel.izquierdo .contenido { transform: translateX(-800px); }
+.acceso-caja.modo-registro .acceso-cambio { left: 25%; }
+.acceso-caja.modo-registro .acceso-form.registro { opacity: 1; z-index: 2; pointer-events: all; }
+.acceso-caja.modo-registro .acceso-form.login { opacity: 0; z-index: 1; pointer-events: none; }
+.acceso-caja.modo-registro .acceso-panel.derecho .contenido { transform: translateX(0%); }
+.acceso-caja.modo-registro .acceso-panel.izquierdo { pointer-events: none; }
+.acceso-caja.modo-registro .acceso-panel.derecho { pointer-events: all; }
+
+/* ---- Tablet y celular ---- */
+@media (max-width: 870px) {
+  .acceso-caja { min-height: 820px; height: 100dvh; }
+  .acceso-cambio { width: 100%; top: 95%; transform: translate(-50%, -100%); transition: 1s 0.8s ease-in-out; }
+  .acceso-cambio,
+  .acceso-caja.modo-registro .acceso-cambio { left: 50%; }
+  .acceso-paneles { grid-template-columns: 1fr; grid-template-rows: 1fr 2fr 1fr; }
+  .acceso-panel { flex-direction: row; justify-content: space-around; align-items: center; padding: 2.5rem 8%; grid-column: 1 / 2; }
+  .acceso-panel.derecho { grid-row: 3 / 4; }
+  .acceso-panel.izquierdo { grid-row: 1 / 2; }
+  .acceso-panel .contenido { padding-right: 15%; transition: transform 0.9s ease-in-out; transition-delay: 0.8s; }
+  .acceso-panel h3 { font-size: 1.2rem; }
+  .acceso-panel p { font-size: 0.75rem; padding: 0.5rem 0; }
+  .acceso-boton.transparente { min-width: 120px; height: 36px; font-size: 0.7rem; }
+  .acceso-caja::before { width: 1500px; height: 1500px; transform: translateX(-50%); left: 30%; bottom: 68%; right: initial; top: initial; transition: 2s ease-in-out; }
+  .acceso-caja.modo-registro::before { transform: translate(-50%, 100%); bottom: 32%; right: initial; }
+  .acceso-caja.modo-registro .acceso-panel.izquierdo .contenido { transform: translateY(-300px); }
+  .acceso-caja.modo-registro .acceso-panel.derecho .contenido { transform: translateY(0px); }
+  .acceso-panel.derecho .contenido { transform: translateY(300px); }
+  .acceso-caja.modo-registro .acceso-cambio { top: 5%; transform: translate(-50%, 0); }
+  .acceso-logo { height: 36px; margin-bottom: 10px; }
+  .acceso-titulo { font-size: 1.6rem; }
+}
+
+@media (max-width: 570px) {
+  .acceso { padding: 0; }
+  .acceso-caja { border-radius: 0; }
+  .acceso-form { padding: 0 1.5rem; }
+  .acceso-panel .contenido { padding: 0.5rem 1rem; }
+}
+
+/* Respeta a quienes prefieren menos animaciones */
+@media (prefers-reduced-motion: reduce) {
+  .acceso *, .acceso-caja::before { transition-duration: 0.01s !important; transition-delay: 0s !important; }
+}
