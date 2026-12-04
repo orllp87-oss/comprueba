@@ -1,3 +1,5 @@
+![image alt](https://github.com/Viviendo-de-IA/trattovia/blob/118b7583e5143a900414d6132c4a08a2684f23b5/Logo%20tratto.png)
+
 # app-base · Viviendo de IA
 
 Plantilla maestra de las apps de Viviendo de IA. Es una app web lista para personalizar con la marca de cualquier negocio:
