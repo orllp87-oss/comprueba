@@ -54,16 +54,20 @@ export const IconoSonidoApagado = icono(VolumeX)
 export const IconoClip = icono(Paperclip)
 export const IconoInfo = icono(Info)
 
-/** Logos oficiales de cada red (de Simple Icons: https://simpleicons.org). */
-const LOGOS: Record<string, { nombre: string; trazo: string }> = {
-  whatsapp: { nombre: siWhatsapp.title, trazo: siWhatsapp.path },
-  instagram: { nombre: siInstagram.title, trazo: siInstagram.path },
-  facebook: { nombre: siFacebook.title, trazo: siFacebook.path },
+/**
+ * Logos oficiales de cada red, con su color de marca
+ * (de Simple Icons: https://simpleicons.org).
+ */
+const LOGOS: Record<string, { nombre: string; trazo: string; color: string }> = {
+  whatsapp: { nombre: siWhatsapp.title, trazo: siWhatsapp.path, color: `#${siWhatsapp.hex}` },
+  instagram: { nombre: siInstagram.title, trazo: siInstagram.path, color: `#${siInstagram.hex}` },
+  facebook: { nombre: siFacebook.title, trazo: siFacebook.path, color: `#${siFacebook.hex}` },
 }
 
 /**
  * Logo del canal (WhatsApp, Instagram o Facebook) en un círculo neutro.
- * Usa los colores del sistema, no los de cada red.
+ * Es la única excepción a "solo colores del tema": cada logo va con el color
+ * de su red para reconocer el canal de un vistazo.
  */
 export function IconoCanal({ plataforma, className = 'size-7' }: { plataforma: string; className?: string }) {
   const logo = LOGOS[plataforma]
@@ -75,7 +79,7 @@ export function IconoCanal({ plataforma, className = 'size-7' }: { plataforma: s
       className={`inline-flex shrink-0 items-center justify-center rounded-full bg-lienzo text-tinta ${className}`}
     >
       {logo && (
-        <svg viewBox="0 0 24 24" className="size-[52%]" fill="currentColor" aria-hidden>
+        <svg viewBox="0 0 24 24" className="size-[52%]" fill={logo.color} aria-hidden>
           <path d={logo.trazo} />
         </svg>
       )}
