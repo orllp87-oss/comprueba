@@ -135,7 +135,7 @@ export async function marcarLeida(id: number) {
 // Mensajes
 // ---------------------------------------------------------------
 
-const CAMPOS_MENSAJE = 'id, conversacion_id, direccion, texto, adjuntos, estado, autor_id, idempotency_key, error, creado_en'
+const CAMPOS_MENSAJE = 'id, conversacion_id, direccion, texto, adjuntos, estado, autor_id, es_ia, idempotency_key, error, creado_en'
 
 /** Los últimos 300 mensajes de una conversación, del más antiguo al más nuevo. */
 export async function listarMensajes(conversacionId: number): Promise<Mensaje[]> {
