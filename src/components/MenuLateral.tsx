@@ -3,7 +3,10 @@ import { NavLink } from 'react-router'
 import { config } from '../config'
 import { cerrarSesion, useAuth } from '../lib/auth'
 import { useNegocio } from '../lib/negocio'
-import { IconoAjustes, IconoCerrar, IconoChispa, IconoEquipo, IconoFlechaAbajo, IconoPanel, IconoSalir } from './Iconos'
+import {
+  IconoAjustes, IconoBandeja, IconoBandera, IconoCanales, IconoCerrar, IconoChispa, IconoEmbudo, IconoEquipo,
+  IconoFlechaAbajo, IconoGrafico, IconoPersona, IconoRayo, IconoSalir,
+} from './Iconos'
 import { Logo } from './Logo'
 
 /**
@@ -18,7 +21,13 @@ const opciones: {
   Icono: ComponentType<{ className?: string }>
   permiso?: string
 }[] = [
-  { ruta: '/', texto: config.textos.menu.panel, Icono: IconoPanel },
+  { ruta: '/', texto: config.textos.menu.bandeja, Icono: IconoBandeja, permiso: 'conversaciones.ver' },
+  { ruta: '/contactos', texto: config.textos.menu.contactos, Icono: IconoPersona, permiso: 'conversaciones.ver' },
+  { ruta: '/oportunidades', texto: config.textos.menu.oportunidades, Icono: IconoEmbudo, permiso: 'conversaciones.ver' },
+  { ruta: '/respuestas-rapidas', texto: config.textos.menu.respuestas, Icono: IconoRayo, permiso: 'respuestas.editar' },
+  { ruta: '/canales', texto: config.textos.menu.canales, Icono: IconoCanales, permiso: 'canales.ver' },
+  { ruta: '/reportes', texto: config.textos.menu.reportes, Icono: IconoGrafico, permiso: 'reportes.ver' },
+  { ruta: '/primeros-pasos', texto: config.textos.menu.primerosPasos, Icono: IconoBandera, permiso: 'negocio.editar' },
   { ruta: '/asistente', texto: config.textos.menu.asistente, Icono: IconoChispa },
   { ruta: '/equipo', texto: config.textos.menu.equipo, Icono: IconoEquipo, permiso: 'equipo.ver' },
   { ruta: '/configuracion', texto: config.textos.menu.configuracion, Icono: IconoAjustes },

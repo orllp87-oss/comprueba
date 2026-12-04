@@ -1,0 +1,87 @@
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { admin, entrar, funcion, USUARIOS, type Sesion } from './ayuda'
+
+/**
+ * IA del chat y llaves secretas (PRD 5.3 y 13):
+ *  - si la IA no está configurada o falla, la función responde con un aviso claro;
+ *  - las llaves de Zernio y de la IA no aparecen en ningún archivo del navegador.
+ */
+let agente: Sesion
+
+beforeAll(async () => {
+  agente = await entrar(USUARIOS.agente1)
+})
+
+describe('función ia-conversacion', () => {
+  it('sin llave de IA configurada responde con un aviso claro (el chat sigue funcionando)', async () => {
+    const { data: propia } = await admin.from('conversaciones').select('id').eq('agente_id', agente.usuarioId).eq('estado', 'abierta').limit(1).single()
+    for (const accion of ['sugerir', 'resumir']) {
+      const r = await funcion(agente, 'ia-conversacion', { accion, conversacion_id: propia!.id })
+      // En las pruebas no hay llave de IA: debe explicarlo, no romperse
+      expect(r.estado).toBe(500)
+      expect(r.cuerpo.error).toBe('Falta configurar la llave de la IA en Supabase (ANTHROPIC_API_KEY u OPENAI_API_KEY).')
+    }
+    // Y no envió ni guardó nada
+    const { count } = await admin.from('mensajes').select('id', { count: 'exact', head: true }).eq('conversacion_id', propia!.id).gt('creado_en', new Date(Date.now() - 5000).toISOString())
+    expect(count).toBe(0)
+  })
+
+  it('rechaza una acción desconocida y a quien no tiene sesión', async () => {
+    expect((await funcion(agente, 'ia-conversacion', { accion: 'enviar', conversacion_id: 1 })).estado).toBe(400)
+    expect((await funcion({ ...agente, token: 'no-es-un-token' }, 'ia-conversacion', { accion: 'sugerir', conversacion_id: 1 })).estado).toBe(401)
+    expect((await funcion({ ...agente, token: 'no-es-un-token' }, 'zernio-enviar', { accion: 'enviar', conversacion_id: 1, texto: 'x', clave: 'x' })).estado).toBe(401)
+  })
+})
+
+describe('las llaves no llegan al navegador', () => {
+  /** Todos los archivos de una carpeta (recorre las subcarpetas). */
+  function archivos(carpeta: string): string[] {
+    if (!existsSync(carpeta)) return []
+    return readdirSync(carpeta).flatMap((nombre) => {
+      const ruta = join(carpeta, nombre)
+      return statSync(ruta).isDirectory() ? archivos(ruta) : [ruta]
+    })
+  }
+
+  // Lo que se publica: el código de la app (src), los archivos públicos y la app ya compilada (dist)
+  const publicados = [...archivos('src'), ...archivos('public'), ...archivos('dist'), 'index.html'].filter((a) => /\.(ts|tsx|js|css|html|json|svg|map)$/.test(a))
+
+  it('el código del navegador solo lee las variables públicas de Supabase', () => {
+    expect(publicados.length).toBeGreaterThan(20)
+    const variables = new Set<string>()
+    for (const archivo of archivos('src')) {
+      for (const [, nombre] of readFileSync(archivo, 'utf8').matchAll(/import\.meta\.env\.([A-Z_0-9]+)/g)) variables.add(nombre)
+    }
+    expect([...variables].sort()).toEqual(['VITE_SUPABASE_ANON_KEY', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'VITE_SUPABASE_URL'])
+  })
+
+  it('ningún archivo del navegador contiene una llave secreta ni llama directo a Zernio o a la IA', () => {
+    const prohibido = [
+      /sk_[0-9a-f]{20,}/i,          // llave de Zernio
+      /sk-ant-[a-z0-9-]{10,}/i,     // llave de Anthropic
+      /sk-(proj-)?[A-Za-z0-9]{20,}/, // llave de OpenAI
+      /sb_secret_[A-Za-z0-9_-]{10,}/, // llave secreta de Supabase
+      /eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/, // llaves antiguas de Supabase (anon o service_role)
+      /zernio\.com\/api/,           // la API de Zernio solo se llama desde el servidor
+      /api\.anthropic\.com|api\.openai\.com/,
+      /sk_prueba_local|secreto-de-prueba|cron-de-prueba/,
+    ]
+    const hallazgos: string[] = []
+    for (const archivo of publicados) {
+      const contenido = readFileSync(archivo, 'utf8')
+      for (const patron of prohibido) if (patron.test(contenido)) hallazgos.push(`${archivo}: ${patron}`)
+    }
+    expect(hallazgos).toEqual([])
+  })
+
+  it('el archivo .env no está en el repositorio y .env.example no trae valores', () => {
+    const ignorados = readFileSync('.gitignore', 'utf8')
+    expect(ignorados).toMatch(/^\.env$/m)
+    for (const linea of readFileSync('.env.example', 'utf8').split('\n')) {
+      if (linea.startsWith('#') || !linea.includes('=')) continue
+      expect(linea.split('=')[1].trim(), linea).toBe('')
+    }
+  })
+})

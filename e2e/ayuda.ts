@@ -8,8 +8,8 @@ import { config } from '../src/config'
 export const CLAVE_DEMO = 'Demo-1234'
 export const USUARIOS = {
   dueno: 'dueno@ejemplo.test',
-  admin: 'admin@ejemplo.test',
-  miembro: 'miembro@ejemplo.test',
+  agente: 'agente1@ejemplo.test',
+  agente2: 'agente2@ejemplo.test',
   otro: 'otro@ejemplo.test', // Dueño de "Otro negocio"
 } as const
 export type Rol = keyof typeof USUARIOS
@@ -48,7 +48,7 @@ export async function entrar(page: Page, email: string) {
   const clave = page.getByPlaceholder('Contraseña', { exact: true })
   await clave.fill(CLAVE_DEMO)
   await clave.press('Enter')
-  await expect(page.getByRole('navigation').getByRole('link', { name: config.textos.menu.panel, exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation').getByRole('link', { name: config.textos.menu.bandeja, exact: true })).toBeVisible()
 }
 
 /**

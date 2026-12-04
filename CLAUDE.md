@@ -240,3 +240,25 @@ marca/             <- archivos originales de la marca (no se publican)
 4. Correr `npx supabase db advisors` sin problemas de seguridad.
 5. Probar `npm run build` sin errores.
 6. Correr `npm run test:e2e` sin fallas y revisar a ojo las capturas de `e2e/capturas/`.
+
+---
+
+# Esta app: Trattovia (CRM omnicanal con Zernio)
+
+Lo de arriba son las reglas de app-base. Esto es lo propio de esta app (PRD: MVP v1).
+
+- **Roles:** `dueno` y `agente`. Permisos: `conversaciones.ver`, `conversaciones.todas`, `respuestas.editar`,
+  `canales.ver`, `reportes.ver` (más los base). El Agente ve solo sus conversaciones y las sin asignar (RLS).
+- **Zernio y la IA se llaman solo desde `supabase/functions`.** Antes de tocar algo de Zernio consulta
+  <https://docs.zernio.com>: no inventes rutas, campos ni eventos. Lo común está en `supabase/functions/_compartido/zernio.ts`.
+- **Conversaciones y mensajes no se escriben desde el navegador.** Se usan las funciones SQL de
+  `supabase/migrations/*_crm_funciones.sql` (tomar, asignar, cerrar, `preparar_envio`...) y las `zernio_*`,
+  que solo puede llamar el servidor.
+- **Nunca enviar dos veces:** cada mensaje lleva `idempotency_key`; ante un 500 se consulta antes de reintentar.
+- **Datos de la app en el navegador:** `src/lib/crm.ts`. Conversaciones en vivo: `src/lib/bandeja.tsx` (`useBandeja()`).
+- **Componentes de esta app que conviene pasar a app-base:** `Modal`, `Tabla`, `AreaTexto`, `EstadoVacio`, `BotonExcel`
+  (los mismos de agenda-reservas).
+- **Pruebas:** `npm test` (servidor y base de datos, con un Zernio falso en `pruebas/zernio-falso.ts`) y
+  `npm run test:e2e` (navegador). Las dos necesitan `npx supabase functions serve --env-file pruebas/funciones.env`.
+- **Versión 2 (no construir sin pedirlo):** plantillas de WhatsApp, campañas, bot que responde solo, comentarios,
+  otros canales, adjuntos salientes, etiquetas, unir contactos, horario de atención y asignación automática.

@@ -431,3 +431,42 @@ enabled = true
 verify_jwt = true
 import_map = "./functions/invitar-miembro/deno.json"
 entrypoint = "./functions/invitar-miembro/index.ts"
+
+# Funciones de Trattovia (CRM omnicanal)
+# zernio-webhook: la llama Zernio (sin sesión). Se protege verificando la firma del evento.
+[functions.zernio-webhook]
+enabled = true
+verify_jwt = false
+import_map = "./functions/zernio-webhook/deno.json"
+entrypoint = "./functions/zernio-webhook/index.ts"
+
+# zernio-respaldo: la llama la base de datos cada 15 minutos. Se protege con CRON_SECRET.
+[functions.zernio-respaldo]
+enabled = true
+verify_jwt = false
+import_map = "./functions/zernio-respaldo/deno.json"
+entrypoint = "./functions/zernio-respaldo/index.ts"
+
+[functions.zernio-enviar]
+enabled = true
+verify_jwt = true
+import_map = "./functions/zernio-enviar/deno.json"
+entrypoint = "./functions/zernio-enviar/index.ts"
+
+[functions.zernio-canales]
+enabled = true
+verify_jwt = true
+import_map = "./functions/zernio-canales/deno.json"
+entrypoint = "./functions/zernio-canales/index.ts"
+
+[functions.zernio-adjunto]
+enabled = true
+verify_jwt = true
+import_map = "./functions/zernio-adjunto/deno.json"
+entrypoint = "./functions/zernio-adjunto/index.ts"
+
+[functions.ia-conversacion]
+enabled = true
+verify_jwt = true
+import_map = "./functions/ia-conversacion/deno.json"
+entrypoint = "./functions/ia-conversacion/index.ts"
