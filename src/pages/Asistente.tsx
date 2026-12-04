@@ -1,120 +1,147 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { AreaTexto } from '../components/AreaTexto'
 import { Aviso } from '../components/Aviso'
 import { Boton } from '../components/Boton'
 import { EncabezadoPagina } from '../components/EncabezadoPagina'
-import { IconoChispa, IconoEnviar } from '../components/Iconos'
+import { Esqueleto } from '../components/EstadoVacio'
+import { RequierePermiso } from '../components/Rutas'
+import { Tarjeta } from '../components/Tarjeta'
 import { config } from '../config'
-import { preguntarIA, type MensajeChat } from '../lib/ia'
+import { guardarAjustesIA, leerAjustesIA } from '../lib/crm'
+import { formatearMomento } from '../lib/formato'
+import { useNegocio } from '../lib/negocio'
+import type { AjustesIA } from '../lib/tipos'
 
 /**
- * Chat con la IA.
- * Cada pregunta viaja a la función del servidor `asistente-ia`
- * (la llave de la IA nunca está en el navegador).
+ * Asistente IA: la IA que responde sola a los clientes.
+ *  - El Dueño la enciende o la apaga y le escribe qué debe saber del negocio.
+ *  - La respuesta la genera y la envía el servidor (supabase/functions):
+ *    la llave de la IA nunca llega al navegador.
+ *  - En cada chat hay un botón "Detener IA" para que una persona tome la conversación.
  */
 export function Asistente() {
-  const textos = config.textos.asistente
-  const [mensajes, setMensajes] = useState<MensajeChat[]>([])
-  const [pregunta, setPregunta] = useState('')
-  const [pensando, setPensando] = useState(false)
-  const [error, setError] = useState('')
-  const finalRef = useRef<HTMLDivElement>(null)
-
-  // Baja automáticamente al último mensaje
-  useEffect(() => {
-    finalRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [mensajes, pensando])
-
-  async function enviar(e: FormEvent) {
-    e.preventDefault()
-    const texto = pregunta.trim()
-    if (!texto || pensando) return
-
-    const conversacion: MensajeChat[] = [...mensajes, { rol: 'usuario', texto }]
-    setMensajes(conversacion)
-    setPregunta('')
-    setError('')
-    setPensando(true)
-
-    try {
-      // Enviamos los últimos 10 mensajes para que la IA tenga contexto
-      const respuesta = await preguntarIA(conversacion.slice(-10))
-      setMensajes([...conversacion, { rol: 'asistente', texto: respuesta }])
-    } catch (err) {
-      setError((err as Error).message)
-      // Devolvemos la pregunta al campo para poder reintentar
-      setMensajes(mensajes)
-      setPregunta(texto)
-    } finally {
-      setPensando(false)
-    }
-  }
-
   return (
-    <div className="flex h-full flex-col">
-      <EncabezadoPagina titulo={textos.titulo} descripcion={textos.descripcion} />
-
-      <div className="flex min-h-[32rem] flex-1 flex-col overflow-hidden rounded-tarjeta bg-white">
-        {/* Mensajes */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-8" aria-live="polite">
-          <Burbuja rol="asistente" texto={textos.bienvenida} />
-          {mensajes.map((m, i) => (
-            <Burbuja key={i} rol={m.rol} texto={m.texto} />
-          ))}
-          {pensando && (
-            <div className="flex items-center gap-1.5 pl-12">
-              <span className="size-2 animate-bounce rounded-full bg-tinta-suave/40" />
-              <span className="size-2 animate-bounce rounded-full bg-tinta-suave/40 [animation-delay:150ms]" />
-              <span className="size-2 animate-bounce rounded-full bg-tinta-suave/40 [animation-delay:300ms]" />
-            </div>
-          )}
-          <div ref={finalRef} />
-        </div>
-
-        {/* Caja para escribir */}
-        <form onSubmit={enviar} className="space-y-3 px-4 pt-2 pb-4 sm:px-6 sm:pb-6">
-          {error && <Aviso tipo="error">{error}</Aviso>}
-          <div className="flex gap-2">
-            <input
-              value={pregunta}
-              onChange={(e) => setPregunta(e.target.value)}
-              placeholder={textos.placeholder}
-              maxLength={4000}
-              aria-label={textos.placeholder}
-              className="h-11 min-w-0 flex-1 rounded-full bg-lienzo px-5 text-[15px] transition placeholder:text-tinta-suave/60 focus:bg-white focus:ring-2 focus:ring-primario focus:outline-none"
-            />
-            <Boton type="submit" cargando={pensando} disabled={!pregunta.trim()}>
-              {!pensando && <IconoEnviar className="size-4" />}
-              <span className="hidden sm:inline">{textos.boton}</span>
-            </Boton>
-          </div>
-        </form>
-      </div>
-    </div>
+    <RequierePermiso permiso="negocio.editar">
+      <ContenidoAsistente />
+    </RequierePermiso>
   )
 }
 
-/** Un mensaje del chat. */
-function Burbuja({ rol, texto }: MensajeChat) {
-  const esUsuario = rol === 'usuario'
+function ContenidoAsistente() {
+  const textos = config.textos.asistente
+  const { negocio } = useNegocio()
+  const [ajustes, setAjustes] = useState<AjustesIA | null>(null)
+  const [instrucciones, setInstrucciones] = useState('')
+  const [ocupado, setOcupado] = useState<'estado' | 'guardar' | null>(null)
+  const [resultado, setResultado] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null)
+
+  const cargar = useCallback(async () => {
+    try {
+      const leidos = await leerAjustesIA(negocio.id)
+      setAjustes(leidos)
+      setInstrucciones(leidos.instrucciones)
+    } catch {
+      setResultado({ tipo: 'error', texto: 'No se pudieron cargar los ajustes de la IA. Revisa tu conexión.' })
+    }
+  }, [negocio.id])
+
+  useEffect(() => {
+    setAjustes(null)
+    cargar()
+  }, [cargar])
+
+  /** Guarda y vuelve a leer. `activa` cambia el interruptor; las instrucciones se guardan siempre. */
+  async function guardar(activa: boolean, que: 'estado' | 'guardar') {
+    setResultado(null)
+    setOcupado(que)
+    try {
+      await guardarAjustesIA(negocio.id, activa, instrucciones)
+      await cargar()
+      if (que === 'guardar') setResultado({ tipo: 'exito', texto: textos.guardado })
+    } catch (err) {
+      setResultado({ tipo: 'error', texto: (err as Error).message })
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  function alternar() {
+    if (!ajustes) return
+    if (!ajustes.activa) {
+      if (!instrucciones.trim()) return setResultado({ tipo: 'error', texto: textos.sinInstrucciones })
+      if (!window.confirm(textos.confirmarEncender)) return
+    }
+    guardar(!ajustes.activa, 'estado')
+  }
+
+  function alGuardar(evento: FormEvent) {
+    evento.preventDefault()
+    if (ajustes) guardar(ajustes.activa, 'guardar')
+  }
+
   return (
-    <div className={`flex items-start gap-3 ${esUsuario ? 'flex-row-reverse' : ''}`}>
-      {!esUsuario && (
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primario/10 text-primario">
-          <IconoChispa className="size-4" />
-        </span>
-      )}
-      <div
-        className={`max-w-[85%] rounded-[20px] px-4 py-3 text-[15px] leading-relaxed whitespace-pre-wrap sm:max-w-[75%] ${
-          esUsuario
-            ? 'rounded-tr-md bg-primario text-primario-texto'
-            : 'rounded-tl-md bg-lienzo text-tinta'
-        }`}
-      >
-        {!esUsuario && (
-          <p className="mb-1 text-[13px] font-semibold text-primario">{config.ia.nombreAsistente}</p>
+    <>
+      <EncabezadoPagina titulo={textos.titulo} descripcion={textos.descripcion} />
+
+      <div className="space-y-4">
+        {resultado && <Aviso tipo={resultado.tipo}>{resultado.texto}</Aviso>}
+        {ajustes?.activa && ajustes.ultimo_error && (
+          <Aviso tipo="error">
+            {textos.problema} {ajustes.ultimo_error}
+            {ajustes.ultimo_error_en ? ` (${formatearMomento(ajustes.ultimo_error_en)})` : ''}
+          </Aviso>
         )}
-        {texto}
+
+        {ajustes === null ? (
+          <Tarjeta><Esqueleto filas={3} alto="h-12" /></Tarjeta>
+        ) : (
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-5">
+            <div className="space-y-4 lg:col-span-3">
+              {/* Encendida o apagada */}
+              <Tarjeta>
+                <h2 className="text-[21px] font-semibold tracking-tight">{textos.tituloEstado}</h2>
+                <p className="mt-1 text-[15px] text-tinta-suave" data-ia-activa={ajustes.activa}>
+                  {ajustes.activa ? textos.encendida : textos.apagada}
+                </p>
+                <div className="mt-5">
+                  <Boton variante={ajustes.activa ? 'secundario' : 'principal'} onClick={alternar} cargando={ocupado === 'estado'}>
+                    {ajustes.activa ? textos.apagar : textos.encender}
+                  </Boton>
+                </div>
+              </Tarjeta>
+
+              {/* Lo que la IA sabe del negocio */}
+              <Tarjeta>
+                <h2 className="text-[21px] font-semibold tracking-tight">{textos.tituloInstrucciones}</h2>
+                <p className="mt-1 text-[15px] text-tinta-suave">{textos.ayudaInstrucciones}</p>
+                <form onSubmit={alGuardar} className="mt-5 space-y-5">
+                  <AreaTexto
+                    etiqueta={textos.etiquetaInstrucciones}
+                    rows={10}
+                    maxLength={8000}
+                    value={instrucciones}
+                    onChange={(e) => setInstrucciones(e.target.value)}
+                    placeholder={textos.ejemploInstrucciones}
+                  />
+                  <Boton type="submit" cargando={ocupado === 'guardar'} disabled={instrucciones.trim() === ajustes.instrucciones.trim()}>
+                    {textos.guardar}
+                  </Boton>
+                </form>
+              </Tarjeta>
+            </div>
+
+            {/* Cómo funciona */}
+            <Tarjeta className="lg:col-span-2">
+              <h2 className="text-[21px] font-semibold tracking-tight">{textos.tituloComo}</h2>
+              <ul className="mt-4 space-y-3 text-[15px] leading-relaxed text-tinta-suave">
+                {textos.como.map((linea) => (
+                  <li key={linea}>{linea}</li>
+                ))}
+              </ul>
+            </Tarjeta>
+          </div>
+        )}
       </div>
-    </div>
+    </>
   )
 }

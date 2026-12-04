@@ -171,6 +171,9 @@ export const zernioFalso = {
     fetch(`${CONTROL}/preparar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) }),
   // deno-lint-ignore no-explicit-any
   estado: async (): Promise<any> => (await fetch(`${CONTROL}/estado`)).json(),
+  /** Hace que la "IA falsa" responda con error (o vuelva a funcionar). */
+  iaFalla: (falla: boolean) =>
+    fetch(`${CONTROL}/ia-falla`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ falla }) }),
 }
 
 /** Espera hasta que `condicion` devuelva algo (para lo que pasa en segundo plano). */

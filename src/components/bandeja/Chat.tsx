@@ -4,7 +4,7 @@ import { config } from '../../config'
 import { useAuth } from '../../lib/auth'
 import { useBandeja } from '../../lib/bandeja'
 import {
-  aplicarVariables, enviarMensaje, ErrorDeFuncion, listarMensajes, listarRespuestas, marcarLeida, reabrirConversacion,
+  aplicarVariables, enviarMensaje, ErrorDeFuncion, listarMensajes, listarRespuestas, marcarLeida, pausarIA, reabrirConversacion,
   reintentarMensaje, resumirConversacion, sugerirRespuesta, ventanaDeRespuesta,
 } from '../../lib/crm'
 import { formatearDia } from '../../lib/formato'
@@ -65,7 +65,7 @@ export function Chat({ conversacion, onDetalles }: Props) {
   const id = conversacion.id
   const { usuario } = useAuth()
   const { negocio, puede } = useNegocio()
-  const { nombreAgente, actualizar } = useBandeja()
+  const { nombreAgente, actualizar, iaActiva } = useBandeja()
   const enLinea = useEnLinea()
   const ahora = useAhora()
 
@@ -80,6 +80,7 @@ export function Chat({ conversacion, onDetalles }: Props) {
   const [respuestas, setRespuestas] = useState<RespuestaRapida[] | null>(null)
   const [verRespuestas, setVerRespuestas] = useState(false)
   const [reintentando, setReintentando] = useState<number | null>(null)
+  const [cambiandoIA, setCambiandoIA] = useState(false)
   const finalRef = useRef<HTMLDivElement>(null)
   const cajaRef = useRef<HTMLTextAreaElement>(null)
   /** Último envío que no se pudo confirmar: si se reintenta el mismo texto, usa la misma clave. */
@@ -261,6 +262,20 @@ export function Chat({ conversacion, onDetalles }: Props) {
     }
   }
 
+  /** Detiene la IA en esta conversación (queda a cargo de quien lo pide) o la reactiva. */
+  async function alternarIA() {
+    setError('')
+    setCambiandoIA(true)
+    try {
+      await pausarIA(id, !conversacion.ia_pausada)
+      await actualizar(id)
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setCambiandoIA(false)
+    }
+  }
+
   async function reabrir() {
     setError('')
     try {
@@ -278,7 +293,7 @@ export function Chat({ conversacion, onDetalles }: Props) {
       .filter((p) => !claves.has(p.clave))
       .map((p) => ({
         id: null as number | null, clave: p.clave, direccion: 'saliente' as const, texto: p.texto, adjuntos: [],
-        estado: 'enviando' as const, autor_id: usuario?.id ?? null, error: null, creado_en: p.creado_en,
+        estado: 'enviando' as const, autor_id: usuario?.id ?? null, es_ia: false, error: null, creado_en: p.creado_en,
       }))
     return [...(mensajes ?? []).map((m) => ({ ...m, clave: `m${m.id}` })), ...enEspera]
   }, [mensajes, pendientes, usuario?.id])
@@ -303,8 +318,15 @@ export function Chat({ conversacion, onDetalles }: Props) {
           <h2 className="truncate text-[17px] leading-tight font-semibold tracking-tight">{nombre}</h2>
           <p className="truncate text-[13px] text-tinta-suave">
             {config.textos.canalesNombres[conversacion.plataforma]}, {conversacion.agente_id ? `con ${nombreAgente(conversacion.agente_id)}` : config.textos.bandeja.sinAsignar.toLowerCase()}
+            {iaActiva && conversacion.estado === 'abierta' && `, ${conversacion.ia_pausada ? textos.iaDetenida : textos.iaRespondiendo}`}
           </p>
         </div>
+        {iaActiva && conversacion.estado === 'abierta' && (
+          <button type="button" onClick={alternarIA} disabled={cambiandoIA} className={claseAccion}>
+            <IconoChispa className="size-4" />
+            {conversacion.ia_pausada ? textos.reactivarIA : textos.detenerIA}
+          </button>
+        )}
         <button type="button" onClick={onDetalles} className={`${claseAccion} 2xl:hidden`}>
           <IconoInfo className="size-4" />
           {textos.detalles}
@@ -324,7 +346,7 @@ export function Chat({ conversacion, onDetalles }: Props) {
                 {cambiaDia && <p className="py-1 text-center text-xs font-medium text-tinta-suave first-letter:uppercase">{dia}</p>}
                 <Burbuja
                   mensaje={m}
-                  autor={m.direccion === 'saliente' && m.autor_id ? nombreAgente(m.autor_id) : undefined}
+                  autor={m.direccion !== 'saliente' ? undefined : m.es_ia ? textos.autorIA : m.autor_id ? nombreAgente(m.autor_id) : undefined}
                   onReintentar={m.id !== null && m.estado === 'fallo' && !bloqueado ? () => reintentar(m as Mensaje) : undefined}
                   reintentando={reintentando === m.id}
                 />

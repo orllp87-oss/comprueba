@@ -46,10 +46,16 @@ type Estado = {
   /** Respuestas ya dadas por cada Idempotency-Key */
   idempotencia: Record<string, { estado: number; cuerpo: unknown }>
   registro: { metodo: string; ruta: string; consulta: Record<string, string>; cuerpo: unknown; idempotencia: string | null }[]
+  /** "IA falsa": lo que le pidieron y si debe fallar */
+  ia: { pedidos: { system: string; pedido: string }[]; falla: boolean }
 }
+
+/** Texto con el que responde la "IA falsa". */
+export const RESPUESTA_IA = 'Respuesta de la IA de prueba'
 
 const vacio = (): Estado => ({
   cuentas: [], conversaciones: [], mensajes: [], forzadas: [], cuentasConFalla: [], idempotencia: {}, registro: [],
+  ia: { pedidos: [], falla: false },
 })
 
 let estado = vacio()
@@ -92,6 +98,27 @@ async function atender(req: IncomingMessage, res: ServerResponse) {
   }
   if (ruta === '/__control/estado') {
     return responder(res, 200, estado)
+  }
+  if (ruta === '/__control/ia-falla') {
+    estado.ia.falla = Boolean(cuerpo?.falla)
+    return responder(res, 200, { ok: true })
+  }
+
+  // ---------- "IA falsa": imita POST /v1/messages de Anthropic ----------
+  // Las funciones la usan en las pruebas porque pruebas/funciones.env define
+  // ANTHROPIC_BASE_URL apuntando aquí. No es la API real.
+  if (metodo === 'POST' && ruta === '/ia/v1/messages') {
+    // deno-lint-ignore no-explicit-any
+    const pedido = cuerpo as any
+    estado.ia.pedidos.push({ system: String(pedido?.system ?? ''), pedido: String(pedido?.messages?.[0]?.content ?? '') })
+    if (estado.ia.falla) {
+      return responder(res, 401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } })
+    }
+    return responder(res, 200, {
+      id: 'msg_prueba', type: 'message', role: 'assistant', model: pedido?.model ?? 'prueba',
+      content: [{ type: 'text', text: RESPUESTA_IA }],
+      stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
+    })
   }
 
   // ---------- API ----------

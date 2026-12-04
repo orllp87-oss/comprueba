@@ -21,7 +21,7 @@ const PANTALLAS: Partial<Record<Rol, string[]>> = {
     '/', '/conversaciones/{chat}', '/contactos', '/contactos/{contacto}', '/oportunidades', '/respuestas-rapidas',
     '/canales', '/reportes', '/primeros-pasos', '/asistente', '/equipo', '/configuracion',
   ],
-  agente: ['/', '/conversaciones/{chat}', '/contactos', '/contactos/{contacto}', '/oportunidades', '/reportes', '/asistente', '/configuracion'],
+  agente: ['/', '/conversaciones/{chat}', '/contactos', '/contactos/{contacto}', '/oportunidades', '/reportes', '/configuracion'],
   otro: ['/', '/canales', '/equipo'],
 }
 

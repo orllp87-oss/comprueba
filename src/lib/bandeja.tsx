@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Outlet } from 'react-router'
 import { config } from '../config'
 import { useAuth } from './auth'
-import { leerConversacion, listarAgentes, listarConversaciones } from './crm'
+import { leerAjustesIA, leerConversacion, listarAgentes, listarConversaciones } from './crm'
 import { useNegocio } from './negocio'
 import { supabase } from './supabase'
 import type { Agente, Conversacion } from './tipos'
@@ -26,6 +26,8 @@ type EstadoBandeja = {
   /** Actualiza una conversación en la lista sin esperar al aviso en vivo. */
   actualizar: (id: number) => Promise<Conversacion | null>
   agentes: Agente[]
+  /** ¿El negocio tiene encendida la IA que responde sola a los clientes? */
+  iaActiva: boolean
   /** Nombre de una persona del equipo por su id. */
   nombreAgente: (id: string | null) => string
   /** Mensajes sin leer en mis conversaciones y en las que están sin asignar. */
@@ -80,6 +82,7 @@ export function ProveedorBandeja({ children }: { children?: ReactNode }) {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [agentes, setAgentes] = useState<Agente[]>([])
+  const [iaActiva, setIaActiva] = useState(false)
   const [sonido, setSonido] = useState(() => localStorage.getItem(CLAVE_SONIDO) === 'si')
   const sonidoRef = useRef(sonido)
   sonidoRef.current = sonido
@@ -95,6 +98,8 @@ export function ProveedorBandeja({ children }: { children?: ReactNode }) {
     try {
       setConversaciones(ordenar(await listarConversaciones(negocio.id)))
       setError('')
+      // De paso se revisa si la IA sigue encendida (el Dueño la puede cambiar en cualquier momento)
+      leerAjustesIA(negocio.id).then((a) => setIaActiva(a.activa)).catch(() => undefined)
     } catch {
       setError('No se pudieron cargar las conversaciones. Revisa tu conexión.')
     } finally {
@@ -184,6 +189,7 @@ export function ProveedorBandeja({ children }: { children?: ReactNode }) {
       recargar,
       actualizar,
       agentes,
+      iaActiva,
       nombreAgente: (id) => (id ? agentes.find((a) => a.usuario_id === id)?.nombre ?? 'Alguien del equipo' : config.textos.bandeja.sinAsignar),
       sinLeer,
       sonido,
@@ -193,7 +199,7 @@ export function ProveedorBandeja({ children }: { children?: ReactNode }) {
         if (activo) sonar() // así se escucha cómo suena (y el navegador lo deja sonar después)
       },
     }),
-    [conversaciones, cargando, error, recargar, actualizar, agentes, sinLeer, sonido],
+    [conversaciones, cargando, error, recargar, actualizar, agentes, iaActiva, sinLeer, sonido],
   )
 
   return <Contexto.Provider value={valor}>{children ?? <Outlet />}</Contexto.Provider>

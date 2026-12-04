@@ -18,6 +18,7 @@
  * ============================================================
  */
 import '@supabase/functions-js/edge-runtime.d.ts'
+import { enSegundoPlano, responderConIA } from '../_compartido/responder-ia.ts'
 import { withSupabase } from '@supabase/server'
 import {
   adjuntosDeZernio,
@@ -81,7 +82,9 @@ export default {
       try {
         const { externalId, cuenta } = origenDelEvento(evento.datos)
         const negocio = await llamar(admin, 'zernio_resolver_negocio', { p_external_id: externalId, p_cuenta: cuenta })
-        await procesarEvento(admin, negocio, evento.datos)
+        await procesarEvento(admin, negocio, evento.datos, (conversacion, mensaje) =>
+          enSegundoPlano(responderConIA(admin, conversacion, mensaje)),
+        )
         await llamar(admin, 'zernio_evento_procesado', { p_id: evento.id_evento, p_error: null })
         resumen.eventos_reprocesados++
       } catch (error) {

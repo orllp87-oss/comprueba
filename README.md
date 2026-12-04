@@ -238,7 +238,18 @@ Los permisos se aplican en la pantalla **y** en la base de datos (RLS): un agent
 - Si Zernio responde con un error del servidor, el CRM **no reintenta a ciegas**: primero consulta si el mensaje ya salió. Si no salió, queda como "Falló" con el botón **Reintentar**.
 - Si Zernio está saturado (límite de solicitudes por minuto), el CRM espera lo que Zernio indique y reintenta solo.
 
-### IA
+### IA que responde sola a los clientes
+
+- Se enciende en la pantalla **Asistente IA** (solo el Dueño). Ahí mismo escribes lo que la IA debe saber: qué vendes, precios, horarios, formas de pago y el tono. Sin instrucciones no se puede encender.
+- Con la IA encendida, cada mensaje nuevo de un cliente recibe una respuesta automática por el mismo canal. En el chat esos mensajes llevan la etiqueta **IA**.
+- La IA no inventa: si un dato no está en tus instrucciones, le dice al cliente que una persona se lo confirmará.
+- **Detener IA** (botón del chat): la IA deja de responder esa conversación y queda a cargo de quien lo pulsó. Con **Reactivar IA** vuelve a responder.
+- No responde reacciones, conversaciones cerradas ni mensajes antiguos que recupera el respaldo (más de 15 minutos).
+- Si la IA falla (por ejemplo, la llave no es válida o no hay saldo), no se envía nada y el motivo aparece en la pantalla Asistente IA.
+- Para probarla sin un canal real: activa el modo demo en Canales y usa **Simular mensaje entrante**.
+- Cada respuesta consume saldo de tu cuenta de IA.
+
+### IA para tu equipo
 
 - **Sugerir con IA** lee los últimos 20 mensajes y los datos del contacto y propone una respuesta corta en el idioma del cliente. Aparece en la caja de texto para editarla. **Nunca se envía sola.**
 - **Resumir** muestra en 3 líneas qué quiere el cliente, qué se le ofreció y qué falta.
@@ -267,7 +278,6 @@ Todo lo que cambia por cliente está en **`src/config.ts`**. Guarda el archivo y
 | Formato de números y fechas | `region.idioma` (`es-419`, `es-MX`, `es-CO`…) |
 | Nombres de los roles | `roles` |
 | Nombres de las etapas del embudo | `textos.etapas` |
-| Personalidad del Asistente IA | `ia.instrucciones` |
 | Textos de cada pantalla y misiones de la guía | `textos` |
 
 El logo y los colores también se usan en los Excel que exporta la app.
@@ -345,7 +355,7 @@ supabase/
     zernio-canales/    <- cuentas conectadas y estado de Zernio
     zernio-adjunto/    <- entrega al chat las fotos, audios y documentos entrantes
     ia-conversacion/   <- "Sugerir con IA" y "Resumir"
-    asistente-ia/      <- chat del Asistente IA
+    ia-responder/      <- la IA responde en los canales de demostración
     invitar-miembro/   <- invitaciones del equipo
     _compartido/       <- conexión con Zernio que usan las demás
 pruebas/               <- pruebas automáticas (npm test)

@@ -72,15 +72,6 @@ export const config = {
   } as Record<string, { nombre: string; descripcion?: string }>,
 
   // ---------------------------------------------------------
-  // Asistente de IA
-  // ---------------------------------------------------------
-  ia: {
-    nombreAsistente: 'Asistente',
-    // Instrucciones que sigue la IA en cada respuesta (su "personalidad").
-    instrucciones: `Eres el asistente virtual de ${NOMBRE_NEGOCIO}. Ayudas al equipo de atención al cliente y ventas: redactar mensajes, responder objeciones y organizar el seguimiento. Responde siempre en español, con amabilidad, de forma clara y breve. Si no sabes algo, dilo con honestidad.`,
-  },
-
-  // ---------------------------------------------------------
   // Textos de la app
   // ---------------------------------------------------------
   textos: {
@@ -96,6 +87,8 @@ export const config = {
       equipo: 'Equipo',
       configuracion: 'Configuración',
       cerrarSesion: 'Cerrar sesión',
+      plegar: 'Plegar menú',
+      desplegar: 'Desplegar menú',
     },
     login: {
       titulo: 'Inicia sesión',
@@ -166,6 +159,12 @@ export const config = {
       sugerir: 'Sugerir con IA',
       resumir: 'Resumir',
       detalles: 'Detalles',
+      // La IA que responde sola (se enciende en la pantalla Asistente IA)
+      detenerIA: 'Detener IA',
+      reactivarIA: 'Reactivar IA',
+      iaRespondiendo: 'la IA responde',
+      iaDetenida: 'IA detenida',
+      autorIA: 'IA',
       reintentar: 'Reintentar',
       sugerenciaLista: 'Sugerencia de la IA lista. Revísala y edítala antes de enviar: no se envía sola.',
       tituloResumen: 'Resumen de la conversación',
@@ -352,10 +351,28 @@ export const config = {
     },
     asistente: {
       titulo: 'Asistente IA',
-      descripcion: 'Pídele ayuda para redactar mensajes, responder objeciones u organizar tu seguimiento.',
-      placeholder: 'Escribe tu pregunta…',
-      boton: 'Enviar',
-      bienvenida: `¡Hola! Soy el asistente de ${NOMBRE_NEGOCIO}. ¿En qué te ayudo hoy?`,
+      descripcion: 'La IA responde sola a tus clientes por WhatsApp, Instagram y Facebook. Tu equipo puede detenerla en cualquier conversación.',
+      tituloEstado: 'Respuestas automáticas',
+      encendida: 'Encendida. La IA responde cada mensaje nuevo de tus clientes.',
+      apagada: 'Apagada. Solo responde tu equipo.',
+      encender: 'Encender la IA',
+      apagar: 'Apagar la IA',
+      confirmarEncender: 'La IA empezará a responder sola a tus clientes. ¿La encendemos?',
+      tituloInstrucciones: 'Qué debe saber la IA',
+      ayudaInstrucciones: 'Escribe lo que la IA necesita para atender bien: qué vendes, precios, horarios, formas de pago, envíos y el tono que quieres. Lo que no esté aquí no lo inventa: le dice al cliente que una persona se lo confirmará.',
+      etiquetaInstrucciones: 'Instrucciones para la IA',
+      ejemploInstrucciones: 'Ejemplo: Vendemos tortas personalizadas en Quito. La torta para 10 personas cuesta $25 y la de 20 personas $40. Atendemos de lunes a sábado de 9:00 a 18:00. Los pedidos se hacen con 2 días de anticipación. Aceptamos transferencia y efectivo.',
+      guardar: 'Guardar instrucciones',
+      guardado: 'Instrucciones guardadas.',
+      sinInstrucciones: 'Escribe primero las instrucciones para que la IA sepa qué responder.',
+      tituloComo: 'Cómo funciona',
+      como: [
+        'Con la IA encendida, cada mensaje nuevo de un cliente recibe una respuesta automática en segundos.',
+        'En el chat, los mensajes de la IA llevan la etiqueta "IA".',
+        'Cualquier persona del equipo puede pulsar "Detener IA" en una conversación: la IA deja de responder ahí y la conversación queda a su cargo.',
+        'Para probarla sin conectar un canal, activa el modo demo en Canales y usa "Simular mensaje entrante".',
+      ],
+      problema: 'La IA no pudo responder el último mensaje:',
     },
     configuracion: {
       titulo: 'Configuración',

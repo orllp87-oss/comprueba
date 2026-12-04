@@ -176,7 +176,13 @@ export function origenDelEvento(evento: Json): { externalId: string | null; cuen
  *   account.accountId, account.platform, account.displayName / username
  *   message.sender { id, name, username, phoneNumber }, message.text, attachments, sentAt
  */
-export async function procesarEvento(admin: Admin, negocio: string | null, evento: Json): Promise<string> {
+export async function procesarEvento(
+  admin: Admin,
+  negocio: string | null,
+  evento: Json,
+  /** Se llama cuando el evento guardó un mensaje NUEVO del cliente (para que la IA responda). */
+  alRecibir?: (conversacionId: number, mensajeId: number) => void,
+): Promise<string> {
   const tipo = String(evento?.event ?? '')
   if (evento?.test === true) return 'evento de prueba'
   if (!negocio) throw new Error('No se pudo saber a qué negocio pertenece el evento (perfil sin externalId y cuenta desconocida).')
@@ -250,7 +256,7 @@ export async function procesarEvento(admin: Admin, negocio: string | null, event
 
   // --- Mensaje del cliente ---
   if (tipo === 'message.received' && mensaje.direction !== 'outgoing') {
-    await llamar(admin, 'zernio_mensaje_entrante', {
+    const guardado = await llamar(admin, 'zernio_mensaje_entrante', {
       p: {
         ...datosMensaje,
         participante_id: texto(mensaje.sender?.id) ?? base.participante_id,
@@ -259,6 +265,7 @@ export async function procesarEvento(admin: Admin, negocio: string | null, event
         telefono: texto(mensaje.sender?.phoneNumber),
       },
     })
+    if (guardado?.nuevo && guardado.mensaje_id) alRecibir?.(guardado.conversacion_id, guardado.mensaje_id)
     return tipo
   }
 

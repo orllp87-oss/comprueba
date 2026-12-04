@@ -226,7 +226,7 @@ src/
   lib/             <- conexión a Supabase, IA, negocio activo, equipo, exportar
 supabase/
   migrations/      <- tablas, roles y permisos
-  functions/       <- funciones del servidor (asistente-ia, invitar-miembro)
+  functions/       <- funciones del servidor (invitar-miembro y las de cada app)
   templates/       <- correos de Supabase Auth (invitación)
   seed.sql         <- datos de ejemplo (solo local)
 e2e/               <- pruebas en el navegador (Playwright)
@@ -260,5 +260,9 @@ Lo de arriba son las reglas de app-base. Esto es lo propio de esta app (PRD: MVP
   (los mismos de agenda-reservas).
 - **Pruebas:** `npm test` (servidor y base de datos, con un Zernio falso en `pruebas/zernio-falso.ts`) y
   `npm run test:e2e` (navegador). Las dos necesitan `npx supabase functions serve --env-file pruebas/funciones.env`.
-- **Versión 2 (no construir sin pedirlo):** plantillas de WhatsApp, campañas, bot que responde solo, comentarios,
+- **La IA responde sola** (pantalla Asistente IA, tabla `ajustes_ia`): el servidor contesta cada mensaje nuevo del cliente
+  (`supabase/functions/_compartido/responder-ia.ts`, llamado desde `zernio-webhook`, `zernio-respaldo` e `ia-responder` para la demo).
+  "Detener IA" en el chat pone `conversaciones.ia_pausada` y deja la conversación con quien lo pidió. Los mensajes de la IA llevan `mensajes.es_ia`.
+  En las pruebas la IA es simulada (`ANTHROPIC_BASE_URL` en `pruebas/funciones.env`).
+- **Versión 2 (no construir sin pedirlo):** plantillas de WhatsApp, campañas, comentarios,
   otros canales, adjuntos salientes, etiquetas, unir contactos, horario de atención y asignación automática.

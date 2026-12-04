@@ -129,8 +129,18 @@ export type Conversacion = {
   ultimo_texto: string | null
   creado_en: string
   cerrada_en: string | null
+  /** Una persona pidió que la IA deje de responder esta conversación. */
+  ia_pausada: boolean
   /** Datos del contacto (se piden junto con la conversación). */
   contacto: Pick<Contacto, 'id' | 'nombre' | 'telefono'> | null
+}
+
+/** Ajustes de la IA que responde sola a los clientes (pantalla Asistente IA). */
+export type AjustesIA = {
+  activa: boolean
+  instrucciones: string
+  ultimo_error: string | null
+  ultimo_error_en: string | null
 }
 
 export type EstadoMensaje = 'enviando' | 'enviado' | 'entregado' | 'leido' | 'fallo'
@@ -152,6 +162,8 @@ export type Mensaje = {
   adjuntos: Adjunto[]
   estado: EstadoMensaje
   autor_id: string | null
+  /** Lo escribió la IA que responde sola. */
+  es_ia: boolean
   idempotency_key: string | null
   error: string | null
   creado_en: string

@@ -414,17 +414,6 @@ enabled = true
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
 
-[functions.asistente-ia]
-enabled = true
-verify_jwt = true
-import_map = "./functions/asistente-ia/deno.json"
-# Uncomment to specify a custom file path to the entrypoint.
-# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
-entrypoint = "./functions/asistente-ia/index.ts"
-# Specifies static files to be bundled with the function. Supports glob patterns.
-# For example, if you want to serve static HTML pages in your function:
-# static_files = [ "./functions/asistente-ia/*.html" ]
-
 # Envía las invitaciones al equipo por correo (la usa la pantalla Equipo).
 [functions.invitar-miembro]
 enabled = true
@@ -464,6 +453,13 @@ enabled = true
 verify_jwt = true
 import_map = "./functions/zernio-adjunto/deno.json"
 entrypoint = "./functions/zernio-adjunto/index.ts"
+
+# La IA responde al "cliente" de los canales de demostración (la usa "Simular mensaje entrante").
+[functions.ia-responder]
+enabled = true
+verify_jwt = true
+import_map = "./functions/ia-responder/deno.json"
+entrypoint = "./functions/ia-responder/index.ts"
 
 [functions.ia-conversacion]
 enabled = true

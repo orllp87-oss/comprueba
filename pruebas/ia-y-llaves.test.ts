@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { admin, entrar, funcion, USUARIOS, type Sesion } from './ayuda'
+import { admin, entrar, funcion, USUARIOS, zernioFalso, type Sesion } from './ayuda'
+import { RESPUESTA_IA } from './zernio-falso'
 
 /**
  * IA del chat y llaves secretas (PRD 5.3 y 13):
@@ -15,15 +16,23 @@ beforeAll(async () => {
 })
 
 describe('función ia-conversacion', () => {
-  it('sin llave de IA configurada responde con un aviso claro (el chat sigue funcionando)', async () => {
+  it('sugerir y resumir devuelven el texto de la IA; si la IA falla, responde con un aviso claro', async () => {
     const { data: propia } = await admin.from('conversaciones').select('id').eq('agente_id', agente.usuarioId).eq('estado', 'abierta').limit(1).single()
     for (const accion of ['sugerir', 'resumir']) {
       const r = await funcion(agente, 'ia-conversacion', { accion, conversacion_id: propia!.id })
-      // En las pruebas no hay llave de IA: debe explicarlo, no romperse
-      expect(r.estado).toBe(500)
-      expect(r.cuerpo.error).toBe('Falta configurar la llave de la IA en Supabase (ANTHROPIC_API_KEY u OPENAI_API_KEY).')
+      expect(r.estado).toBe(200)
+      expect(r.cuerpo.texto).toBe(RESPUESTA_IA)
     }
-    // Y no envió ni guardó nada
+    // Llave inválida o IA caída: lo explica, no se rompe (el chat sigue funcionando)
+    await zernioFalso.iaFalla(true)
+    try {
+      const r = await funcion(agente, 'ia-conversacion', { accion: 'sugerir', conversacion_id: propia!.id })
+      expect(r.estado).toBe(502)
+      expect(r.cuerpo.error).toBe('La llave de la IA no es válida. Revísala en los secrets de Supabase.')
+    } finally {
+      await zernioFalso.iaFalla(false)
+    }
+    // Sugerir y resumir nunca envían ni guardan nada
     const { count } = await admin.from('mensajes').select('id', { count: 'exact', head: true }).eq('conversacion_id', propia!.id).gt('creado_en', new Date(Date.now() - 5000).toISOString())
     expect(count).toBe(0)
   })

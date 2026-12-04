@@ -6,6 +6,8 @@ import { IconoMenu } from './Iconos'
 import { Logo } from './Logo'
 import { MenuLateral } from './MenuLateral'
 
+const CLAVE_MENU_PLEGADO = 'menu-plegado'
+
 /**
  * Estructura de las pantallas con sesión iniciada:
  * menú lateral blanco a la izquierda + barra superior translúcida + contenido.
@@ -13,10 +15,23 @@ import { MenuLateral } from './MenuLateral'
  */
 export function Layout() {
   const [menuAbierto, setMenuAbierto] = useState(false)
+  // En computador el menú se puede plegar (solo iconos). Se recuerda en este navegador.
+  const [menuPlegado, setMenuPlegado] = useState(() => localStorage.getItem(CLAVE_MENU_PLEGADO) === '1')
+  const alternarPlegado = () => {
+    setMenuPlegado((antes) => {
+      localStorage.setItem(CLAVE_MENU_PLEGADO, antes ? '0' : '1')
+      return !antes
+    })
+  }
 
   return (
-    <div className="flex min-h-dvh flex-col lg:pl-64">
-      <MenuLateral abierto={menuAbierto} onCerrar={() => setMenuAbierto(false)} />
+    <div className={`flex min-h-dvh flex-col transition-[padding] duration-300 ease-out ${menuPlegado ? 'lg:pl-20' : 'lg:pl-64'}`}>
+      <MenuLateral
+        abierto={menuAbierto}
+        onCerrar={() => setMenuAbierto(false)}
+        plegado={menuPlegado}
+        onAlternarPlegado={alternarPlegado}
+      />
 
       {/* Fondo detrás del menú (solo celular) */}
       {menuAbierto && (

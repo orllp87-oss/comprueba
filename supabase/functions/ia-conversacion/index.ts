@@ -15,26 +15,19 @@
  *   - Solo usuarios con sesión (auth: 'user').
  *   - La conversación se lee con los permisos de quien la pide: un agente no
  *     puede pedir sugerencias de una conversación ajena.
- *   - La llave de la IA vive en los secrets de Supabase (igual que asistente-ia):
+ *   - La llave de la IA vive en los secrets de Supabase:
  *       npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
  *       npx supabase secrets set OPENAI_API_KEY=sk-...
  * ============================================================
  */
 import '@supabase/functions-js/edge-runtime.d.ts'
-import Anthropic from '@anthropic-ai/sdk'
 import { withSupabase } from '@supabase/server'
-import OpenAI from 'openai'
-
-/** Modelo de Anthropic (Claude). */
-const MODELO_ANTHROPIC = 'claude-opus-5-5'
-
-/** Modelo de OpenAI. Se puede cambiar sin tocar el código con el secret OPENAI_MODELO. */
-const MODELO_OPENAI = Deno.env.get('OPENAI_MODELO') || 'gpt-5.5'
+import { FALTA_LLAVE_IA, hayLlaveIA, mensajeDeError, preguntarIA, textoDe, type FilaMensaje } from '../_compartido/ia.ts'
 
 /** Cuántos mensajes de la conversación lee la IA. */
 const MAX_MENSAJES = 20
 
-type Fila = { direccion: string; texto: string | null; adjuntos: { tipo?: string; emoji?: string }[] | null; creado_en: string }
+type Fila = FilaMensaje & { creado_en: string }
 
 export default {
   fetch: withSupabase({ auth: 'user' }, async (req, ctx) => {
@@ -69,16 +62,9 @@ export default {
       return Response.json({ error: 'Esta conversación todavía no tiene mensajes.' }, { status: 400 })
     }
 
-    // 2) Elegir la IA según las llaves configuradas
-    const llaveAnthropic = Deno.env.get('ANTHROPIC_API_KEY')
-    const llaveOpenAI = Deno.env.get('OPENAI_API_KEY')
-    const preferida = Deno.env.get('IA_PROVEEDOR')?.toLowerCase()
-    const usarOpenAI = llaveOpenAI && (!llaveAnthropic || preferida === 'openai')
-    if (!llaveAnthropic && !llaveOpenAI) {
-      return Response.json(
-        { error: 'Falta configurar la llave de la IA en Supabase (ANTHROPIC_API_KEY u OPENAI_API_KEY).' },
-        { status: 500 },
-      )
+    // 2) ¿Hay una llave de IA configurada?
+    if (!hayLlaveIA()) {
+      return Response.json({ error: FALTA_LLAVE_IA }, { status: 500 })
     }
 
     // 3) Armar el pedido
@@ -104,9 +90,7 @@ export default {
 
     // 4) Preguntar a la IA
     try {
-      const texto = usarOpenAI
-        ? await preguntarOpenAI(llaveOpenAI!, instrucciones, pedido)
-        : await preguntarAnthropic(llaveAnthropic!, instrucciones, pedido)
+      const texto = await preguntarIA(instrucciones, pedido)
       if (!texto) {
         return Response.json({ error: 'La IA no devolvió una respuesta. Inténtalo de nuevo.' }, { status: 502 })
       }
@@ -147,72 +131,4 @@ Se le ofreció: (qué le respondió u ofreció el negocio; "Nada todavía" si no
 Falta: (qué queda pendiente para avanzar)
 
 No agregues nada antes ni después de esas 3 líneas.`
-}
-
-/** Texto de un mensaje para la IA (si no tiene texto, describe el adjunto). */
-function textoDe(m: Fila) {
-  const texto = (m.texto ?? '').trim()
-  if (texto) return texto.slice(0, 1500)
-  const adjunto = m.adjuntos?.[0]
-  if (!adjunto) return '[mensaje sin texto]'
-  if (adjunto.tipo === 'reaction') return `[reaccionó con ${adjunto.emoji ?? 'un emoji'}]`
-  const nombres: Record<string, string> = { image: 'una foto', video: 'un video', audio: 'un audio', file: 'un documento', sticker: 'un sticker' }
-  return `[envió ${nombres[adjunto.tipo ?? ''] ?? 'un adjunto'}]`
-}
-
-// ---------------------------------------------------------------
-// Anthropic (Claude)
-// ---------------------------------------------------------------
-async function preguntarAnthropic(llave: string, instrucciones: string, pedido: string) {
-  const cliente = new Anthropic({ apiKey: llave })
-
-  const respuesta = await cliente.beta.messages.create({
-    model: MODELO_ANTHROPIC,
-    max_tokens: 16000,
-    // Esfuerzo bajo: respuestas rápidas y económicas, ideal para un chat.
-    output_config: { effort: 'low' },
-    // Si el modelo rechaza un pedido por seguridad, Anthropic reintenta
-    // automáticamente con otro modelo. (Si cambias a un modelo Haiku,
-    // borra estas dos líneas: no lo admite.)
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    system: instrucciones,
-    messages: [{ role: 'user', content: pedido }],
-  })
-
-  if (respuesta.stop_reason === 'refusal') return ''
-
-  // La respuesta puede venir en varios bloques: unimos solo los de texto
-  return respuesta.content
-    .map((bloque) => (bloque.type === 'text' ? bloque.text : ''))
-    .join('')
-    .trim()
-}
-
-// ---------------------------------------------------------------
-// OpenAI
-// ---------------------------------------------------------------
-async function preguntarOpenAI(llave: string, instrucciones: string, pedido: string) {
-  const cliente = new OpenAI({ apiKey: llave })
-
-  const respuesta = await cliente.chat.completions.create({
-    model: MODELO_OPENAI,
-    messages: [
-      { role: 'system', content: instrucciones },
-      { role: 'user', content: pedido },
-    ],
-  })
-
-  return respuesta.choices[0]?.message?.content?.trim() ?? ''
-}
-
-/** Traduce los errores de la IA a un mensaje claro para el usuario. */
-function mensajeDeError(error: unknown) {
-  if (error instanceof Anthropic.AuthenticationError || error instanceof OpenAI.AuthenticationError) {
-    return 'La llave de la IA no es válida. Revísala en los secrets de Supabase.'
-  }
-  if (error instanceof Anthropic.RateLimitError || error instanceof OpenAI.RateLimitError) {
-    return 'La IA recibió demasiadas preguntas seguidas o la cuenta no tiene saldo. Espera un momento.'
-  }
-  return 'La IA no pudo responder en este momento. Inténtalo de nuevo.'
 }

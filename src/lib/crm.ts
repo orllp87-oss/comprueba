@@ -1,7 +1,7 @@
 import { FunctionsHttpError, type PostgrestError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type {
-  Agente, Canal, Contacto, Conversacion, DatosGuia, EstadoZernio, Etapa, FilaReporteAgentes,
+  Agente, AjustesIA, Canal, Contacto, Conversacion, DatosGuia, EstadoZernio, Etapa, FilaReporteAgentes,
   FilaReporteConversaciones, Identidad, Mensaje, Oportunidad, ReporteOportunidades, RespuestaRapida,
 } from './tipos'
 
@@ -172,7 +172,31 @@ export async function abrirAdjunto(mensajeId: number, indice: number): Promise<s
 }
 
 // ---------------------------------------------------------------
-// IA (siempre con revisión humana)
+// IA que responde sola a los clientes
+// ---------------------------------------------------------------
+
+/** Ajustes de la IA del negocio. Si nunca se guardaron, está apagada. */
+export async function leerAjustesIA(negocioId: string): Promise<AjustesIA> {
+  const { data, error } = await supabase
+    .from('ajustes_ia').select('activa, instrucciones, ultimo_error, ultimo_error_en').eq('negocio_id', negocioId).maybeSingle()
+  revisar(error)
+  return (data as AjustesIA | null) ?? { activa: false, instrucciones: '', ultimo_error: null, ultimo_error_en: null }
+}
+
+export async function guardarAjustesIA(negocioId: string, activa: boolean, instrucciones: string) {
+  const { error } = await supabase
+    .from('ajustes_ia')
+    .upsert({ negocio_id: negocioId, activa, instrucciones: instrucciones.trim(), actualizado_en: new Date().toISOString() })
+  revisar(error)
+}
+
+/** Detiene (o reactiva) la IA en una conversación. Al detenerla queda a cargo de quien lo pide. */
+export async function pausarIA(conversacionId: number, pausar: boolean) {
+  revisar((await supabase.rpc('pausar_ia', { p_conversacion: conversacionId, p_pausar: pausar })).error)
+}
+
+// ---------------------------------------------------------------
+// IA para el equipo (siempre con revisión humana)
 // ---------------------------------------------------------------
 
 /** Respuesta sugerida por la IA. Se pone en la caja de texto: nunca se envía sola. */
@@ -363,6 +387,8 @@ export async function activarDemo(negocioId: string) {
 export async function simularMensajeDemo(negocioId: string): Promise<number> {
   const { data, error } = await supabase.rpc('simular_mensaje_demo', { p_negocio: negocioId })
   revisar(error)
+  // Si la IA está encendida, le responde al "cliente" de demostración (no se espera la respuesta)
+  supabase.functions.invoke('ia-responder', { body: { conversacion_id: data } }).catch(() => undefined)
   return data as number
 }
 

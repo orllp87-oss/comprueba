@@ -17,7 +17,7 @@ test.describe('Dueño', () => {
   test('ve todo el menú, todas las conversaciones, invita y edita el negocio', async ({ page }) => {
     await page.goto('/')
     const navegacion = page.getByRole('navigation')
-    for (const opcion of Object.values(menu).filter((texto) => texto !== menu.cerrarSesion)) {
+    for (const opcion of Object.values(menu).filter((texto) => ![menu.cerrarSesion, menu.plegar, menu.desplegar].includes(texto))) {
       await expect(navegacion.getByRole('link', { name: opcion, exact: true })).toBeVisible()
     }
     // Filtros de la bandeja: el Dueño tiene "Todas"
@@ -43,10 +43,10 @@ test.describe('Agente', () => {
   test('solo ve su menú, sus conversaciones y las que están sin asignar', async ({ page }) => {
     await page.goto('/')
     const navegacion = page.getByRole('navigation')
-    for (const opcion of [menu.bandeja, menu.contactos, menu.oportunidades, menu.reportes, menu.asistente, menu.configuracion]) {
+    for (const opcion of [menu.bandeja, menu.contactos, menu.oportunidades, menu.reportes, menu.configuracion]) {
       await expect(navegacion.getByRole('link', { name: opcion, exact: true })).toBeVisible()
     }
-    for (const opcion of [menu.canales, menu.equipo, menu.respuestas, menu.primerosPasos]) {
+    for (const opcion of [menu.canales, menu.equipo, menu.respuestas, menu.primerosPasos, menu.asistente]) {
       await expect(navegacion.getByRole('link', { name: opcion, exact: true })).toHaveCount(0)
     }
 

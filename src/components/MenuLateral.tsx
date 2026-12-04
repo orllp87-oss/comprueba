@@ -4,7 +4,7 @@ import { config } from '../config'
 import { cerrarSesion, useAuth } from '../lib/auth'
 import { useNegocio } from '../lib/negocio'
 import {
-  IconoAjustes, IconoBandeja, IconoBandera, IconoCanales, IconoCerrar, IconoChispa, IconoEmbudo, IconoEquipo,
+  IconoAjustes, IconoAnterior, IconoBandeja, IconoBandera, IconoCanales, IconoCerrar, IconoChispa, IconoEmbudo, IconoEquipo,
   IconoFlechaAbajo, IconoGrafico, IconoPersona, IconoRayo, IconoSalir,
 } from './Iconos'
 import { Logo } from './Logo'
@@ -28,7 +28,7 @@ const opciones: {
   { ruta: '/canales', texto: config.textos.menu.canales, Icono: IconoCanales, permiso: 'canales.ver' },
   { ruta: '/reportes', texto: config.textos.menu.reportes, Icono: IconoGrafico, permiso: 'reportes.ver' },
   { ruta: '/primeros-pasos', texto: config.textos.menu.primerosPasos, Icono: IconoBandera, permiso: 'negocio.editar' },
-  { ruta: '/asistente', texto: config.textos.menu.asistente, Icono: IconoChispa },
+  { ruta: '/asistente', texto: config.textos.menu.asistente, Icono: IconoChispa, permiso: 'negocio.editar' },
   { ruta: '/equipo', texto: config.textos.menu.equipo, Icono: IconoEquipo, permiso: 'equipo.ver' },
   { ruta: '/configuracion', texto: config.textos.menu.configuracion, Icono: IconoAjustes },
 ]
@@ -37,23 +37,30 @@ type Props = {
   /** En celular el menú se abre y se cierra; en computador siempre está visible. */
   abierto: boolean
   onCerrar: () => void
+  /** En computador el menú se puede plegar: quedan solo los iconos. */
+  plegado: boolean
+  onAlternarPlegado: () => void
 }
 
-export function MenuLateral({ abierto, onCerrar }: Props) {
+export function MenuLateral({ abierto, onCerrar, plegado, onAlternarPlegado }: Props) {
   const { usuario } = useAuth()
   const { negocio, negocios, puede, cambiarNegocio } = useNegocio()
   const nombre = (usuario?.user_metadata?.nombre as string | undefined) || usuario?.email || ''
   const inicial = nombre.charAt(0).toUpperCase()
+  // Plegar solo aplica en computador (lg). En celular el menú siempre se ve completo.
+  const ocultoPlegado = plegado ? 'lg:hidden' : ''
+  const centradoPlegado = plegado ? 'lg:justify-center lg:px-0' : ''
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-menu text-menu-texto transition-transform duration-300 ease-out lg:w-64 lg:translate-x-0 ${
+      className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-menu text-menu-texto transition-[translate,width] duration-300 ease-out lg:translate-x-0 ${plegado ? 'lg:w-20' : 'lg:w-64'} ${
         abierto ? 'translate-x-0' : '-translate-x-full'
       }`}
     >
       {/* Logo */}
-      <div className="flex h-20 items-center justify-between gap-2 px-6">
-        <Logo className="min-w-0" />
+      <div className={`flex h-20 items-center justify-between gap-2 px-6 ${centradoPlegado}`}>
+        <Logo className={`min-w-0 ${ocultoPlegado}`} />
+        {plegado && <Logo conNombre={false} className="hidden lg:inline-flex" />}
         <button
           onClick={onCerrar}
           className="-mr-2 rounded-full p-2 text-menu-texto/60 hover:bg-menu-texto/5 hover:text-menu-texto lg:hidden"
@@ -64,7 +71,7 @@ export function MenuLateral({ abierto, onCerrar }: Props) {
       </div>
 
       {/* Negocio activo (si pertenece a varios, aquí se cambia) */}
-      <div className="px-4">
+      <div className={`px-4 ${ocultoPlegado}`}>
         <div className="rounded-control bg-menu-texto/5 px-4 py-3">
           {negocios.length > 1 ? (
             <label className="relative block">
@@ -100,27 +107,39 @@ export function MenuLateral({ abierto, onCerrar }: Props) {
             to={ruta}
             end={ruta === '/'}
             onClick={onCerrar}
+            title={plegado ? texto : undefined}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-control px-3 py-2.5 text-[15px] font-medium transition-colors ${
+              `flex items-center gap-3 rounded-control px-3 py-2.5 text-[15px] font-medium transition-colors ${centradoPlegado} ${
                 isActive
                   ? 'bg-primario/10 text-primario'
                   : 'text-menu-texto/75 hover:bg-menu-texto/5 hover:text-menu-texto'
               }`
             }
           >
-            <Icono />
-            {texto}
+            <Icono className="size-5 shrink-0" />
+            <span className={`truncate ${ocultoPlegado}`}>{texto}</span>
           </NavLink>
         ))}
       </nav>
 
       {/* Usuario y cerrar sesión */}
       <div className="space-y-0.5 p-4">
-        <div className="flex items-center gap-3 px-3 py-2">
+        {/* Plegar o desplegar el menú (solo computador) */}
+        <button
+          onClick={onAlternarPlegado}
+          title={plegado ? config.textos.menu.desplegar : undefined}
+          aria-label={plegado ? config.textos.menu.desplegar : config.textos.menu.plegar}
+          aria-expanded={!plegado}
+          className={`hidden w-full items-center gap-3 rounded-control px-3 py-2.5 text-[15px] font-medium text-menu-texto/75 transition-colors hover:bg-menu-texto/5 hover:text-menu-texto lg:flex ${centradoPlegado}`}
+        >
+          <IconoAnterior className={`size-5 shrink-0 transition-transform ${plegado ? 'rotate-180' : ''}`} />
+          <span className={ocultoPlegado}>{config.textos.menu.plegar}</span>
+        </button>
+        <div className={`flex items-center gap-3 px-3 py-2 ${centradoPlegado}`}>
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primario/10 text-sm font-semibold text-primario">
             {inicial}
           </span>
-          <div className="min-w-0">
+          <div className={`min-w-0 ${ocultoPlegado}`}>
             <p className="truncate text-sm font-semibold">{nombre}</p>
             {usuario?.email !== nombre && (
               <p className="truncate text-xs text-menu-texto/55">{usuario?.email}</p>
@@ -129,10 +148,11 @@ export function MenuLateral({ abierto, onCerrar }: Props) {
         </div>
         <button
           onClick={cerrarSesion}
-          className="flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-[15px] font-medium text-menu-texto/75 transition-colors hover:bg-menu-texto/5 hover:text-menu-texto"
+          title={plegado ? config.textos.menu.cerrarSesion : undefined}
+          className={`flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-[15px] font-medium text-menu-texto/75 transition-colors hover:bg-menu-texto/5 hover:text-menu-texto ${centradoPlegado}`}
         >
-          <IconoSalir />
-          {config.textos.menu.cerrarSesion}
+          <IconoSalir className="size-5 shrink-0" />
+          <span className={ocultoPlegado}>{config.textos.menu.cerrarSesion}</span>
         </button>
       </div>
     </aside>

@@ -24,6 +24,7 @@
  */
 import '@supabase/functions-js/edge-runtime.d.ts'
 import { withSupabase } from '@supabase/server'
+import { enSegundoPlano, responderConIA } from '../_compartido/responder-ia.ts'
 import { llamar, origenDelEvento, procesarEvento, type Admin } from '../_compartido/zernio.ts'
 
 /** Tiempo máximo que esperamos antes de responderle a Zernio (pide menos de 5 s). */
@@ -104,7 +105,10 @@ export default {
     }
 
     // 3) Procesar. El evento ya está guardado: si esto falla, el respaldo lo reintenta.
-    const trabajo = procesarEvento(admin, negocio, evento)
+    const trabajo = procesarEvento(admin, negocio, evento, (conversacion, mensaje) =>
+      // La IA responde en segundo plano: no demora la respuesta a Zernio
+      enSegundoPlano(responderConIA(admin, conversacion, mensaje)),
+    )
       .then(() => llamar(admin, 'zernio_evento_procesado', { p_id: id, p_error: null }))
       .catch(async (error: Error) => {
         console.error('zernio-webhook: error al procesar', id, tipo, error.message)
