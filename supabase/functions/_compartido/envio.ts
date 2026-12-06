@@ -10,7 +10,13 @@ type Json = any
 
 /** Lo que devuelven preparar_envio(), reintentar_envio() y zernio_preparar_envio_ia(). */
 export type DatosEnvio = {
-  mensaje: { id: number; conversacion_id: number; texto: string; estado: string; idempotency_key: string; intentos: number; creado_en: string }
+  mensaje: {
+    id: number; conversacion_id: number; texto: string | null; estado: string; idempotency_key: string; intentos: number; creado_en: string
+    /** Archivo que envía el equipo: [{ tipo, ruta, mime, nombre }] (ruta en el depósito "adjuntos") */
+    adjuntos?: { tipo: string; ruta?: string; mime?: string; nombre?: string }[] | null
+    /** Plantilla de WhatsApp: { nombre, idioma, variables } */
+    plantilla?: { nombre: string; idioma: string; variables: string[] } | null
+  }
   ya_existia: boolean
   reintento?: boolean
   zernio_conversation_id: string
@@ -78,11 +84,43 @@ export async function despachar(admin: Admin, datos: DatosEnvio, opciones: { sin
     if (previo) return confirmar(admin, m.id, previo.id, previo.estado)
   }
 
+  // Qué se envía: una plantilla de WhatsApp, un archivo (con o sin texto) o solo texto
+  let contenido: Record<string, unknown>
+  const adjunto = m.adjuntos?.[0]
+  if (m.plantilla) {
+    // Plantilla aprobada: lo único que WhatsApp acepta con la ventana de 24 horas cerrada.
+    // Zernio pide exactamente un elemento con el nombre, el idioma y las variables del cuerpo.
+    contenido = {
+      template: {
+        elements: [{
+          name: m.plantilla.nombre,
+          language: m.plantilla.idioma,
+          ...(m.plantilla.variables?.length
+            ? { components: [{ type: 'body', parameters: m.plantilla.variables.map((v) => ({ type: 'text', text: v })) }] }
+            : {}),
+        }],
+      },
+    }
+  } else if (adjunto?.ruta) {
+    // Zernio descarga el archivo desde un enlace: se le da uno temporal y firmado del depósito
+    const { data: firmado } = await admin.storage.from('adjuntos').createSignedUrl(adjunto.ruta, 60 * 60)
+    if (!firmado?.signedUrl) return fallar(admin, m.id, 'No encontramos el archivo. Vuelve a adjuntarlo.')
+    contenido = {
+      ...(m.texto ? { message: m.texto } : {}),
+      attachmentUrl: firmado.signedUrl,
+      attachmentType: adjunto.tipo,
+      // WhatsApp muestra este nombre en los documentos
+      ...(adjunto.tipo === 'file' && adjunto.nombre ? { attachmentName: adjunto.nombre } : {}),
+    }
+  } else {
+    contenido = { message: m.texto }
+  }
+
   // POST /v1/inbox/conversations/{conversationId}/messages
   const r = await zernio('POST', `/inbox/conversations/${encodeURIComponent(datos.zernio_conversation_id)}/messages`, {
     cuerpo: {
       accountId: datos.zernio_account_id,
-      message: m.texto,
+      ...contenido,
       // Instagram y Facebook, pasadas 24 horas: respuesta escrita por una persona
       // (según Zernio, válida hasta 7 días después del último mensaje del cliente)
       ...(datos.etiqueta_humana ? { messagingType: 'MESSAGE_TAG', messageTag: 'HUMAN_AGENT' } : {}),
@@ -94,7 +132,9 @@ export async function despachar(admin: Admin, datos: DatosEnvio, opciones: { sin
   })
 
   if (r.estado >= 200 && r.estado < 300) {
-    const zernioId = typeof r.cuerpo?.data?.messageId === 'string' ? r.cuerpo.data.messageId : null
+    // Instagram y Facebook envían el archivo y el texto como dos mensajes (data.messageIds)
+    const ids = r.cuerpo?.data
+    const zernioId = typeof ids?.messageId === 'string' ? ids.messageId : typeof ids?.messageIds?.[0] === 'string' ? ids.messageIds[0] : null
     return confirmar(admin, m.id, zernioId)
   }
 
@@ -133,12 +173,17 @@ async function buscarEnviado(admin: Admin, datos: DatosEnvio): Promise<{ id: str
   })
   if (r.estado !== 200 || !Array.isArray(r.cuerpo?.messages)) return 'sin_respuesta'
 
+  // Las plantillas y los archivos sin texto no se pueden reconocer por su texto:
+  // no se sabe si salieron (el mensaje queda como fallido y la persona revisa el chat)
+  if (m.plantilla || !m.texto) return 'sin_respuesta'
+  const miTexto = m.texto.trim()
+
   const desde = new Date(m.creado_en).getTime() - 60_000
   const candidatos = r.cuerpo.messages.filter(
     (z: Json) =>
       z?.direction === 'outgoing' &&
       typeof z.id === 'string' &&
-      String(z.message ?? '').trim() === m.texto.trim() &&
+      String(z.message ?? '').trim() === miTexto &&
       new Date(z.createdAt ?? z.sentAt ?? 0).getTime() >= desde,
   )
   if (candidatos.length === 0) return null

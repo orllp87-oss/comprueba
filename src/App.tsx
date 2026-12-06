@@ -35,6 +35,8 @@ const pantallaContactos = pantalla(() => import('./pages/Contactos'), 'Contactos
 const pantallaFichaContacto = pantalla(() => import('./pages/FichaContacto'), 'FichaContacto')
 const pantallaOportunidades = pantalla(() => import('./pages/Oportunidades'), 'Oportunidades')
 const pantallaRespuestas = pantalla(() => import('./pages/RespuestasRapidas'), 'RespuestasRapidas')
+const pantallaCampanas = pantalla(() => import('./pages/Campanas'), 'Campanas')
+const pantallaAtencion = pantalla(() => import('./pages/Atencion'), 'Atencion')
 const pantallaCanales = pantalla(() => import('./pages/Canales'), 'Canales')
 const pantallaReportes = pantalla(() => import('./pages/Reportes'), 'Reportes')
 const pantallaPrimerosPasos = pantalla(() => import('./pages/PrimerosPasos'), 'PrimerosPasos')
@@ -53,6 +55,8 @@ const pantallaConfiguracion = pantalla(() => import('./pages/Configuracion'), 'C
  *   /contactos/:id        -> Ficha de un contacto
  *   /oportunidades        -> Embudo de oportunidades
  *   /respuestas-rapidas   -> Respuestas rápidas (solo Dueño)
+ *   /campanas             -> Campañas y plantillas de WhatsApp (solo Dueño)
+ *   /atencion             -> Horario, reparto, recordatorios y etiquetas (solo Dueño)
  *   /canales              -> Canales conectados y Zernio (solo Dueño)
  *   /reportes             -> Reportes
  *   /primeros-pasos       -> Guía de inicio (solo Dueño)
@@ -88,6 +92,8 @@ export default function App() {
                   <Route path="/contactos/:id" element={pantallaFichaContacto} />
                   <Route path="/oportunidades" element={pantallaOportunidades} />
                   <Route path="/respuestas-rapidas" element={pantallaRespuestas} />
+                  <Route path="/campanas" element={pantallaCampanas} />
+                  <Route path="/atencion" element={pantallaAtencion} />
                   <Route path="/canales" element={pantallaCanales} />
                   <Route path="/reportes" element={pantallaReportes} />
                   <Route path="/primeros-pasos" element={pantallaPrimerosPasos} />

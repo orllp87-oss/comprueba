@@ -1,8 +1,8 @@
 import { FunctionsHttpError, type PostgrestError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type {
-  Agente, AjustesIA, Canal, Contacto, Conversacion, DatosGuia, EstadoZernio, Etapa, FilaReporteAgentes,
-  FilaReporteConversaciones, Identidad, Mensaje, Oportunidad, ReporteOportunidades, RespuestaRapida,
+  Adjunto, Agente, AjustesAtencion, AjustesIA, Campana, Canal, Contacto, Conversacion, DatosGuia, EstadoZernio, Etapa, Etiqueta,
+  FilaReporteAgentes, FilaReporteConversaciones, Identidad, Mensaje, Oportunidad, Plantilla, ReporteOportunidades, RespuestaRapida,
 } from './tipos'
 
 /**
@@ -69,7 +69,7 @@ async function funcion<T>(nombre: string, cuerpo: Record<string, unknown>, porDe
 // Conversaciones
 // ---------------------------------------------------------------
 
-const CAMPOS_CONVERSACION = '*, contacto:contactos(id, nombre, telefono)'
+const CAMPOS_CONVERSACION = '*, contacto:contactos(id, nombre, telefono), etiquetas:conversacion_etiquetas(etiqueta_id)'
 
 /** Conversaciones abiertas (todas las que la persona puede ver) y las últimas cerradas. */
 export async function listarConversaciones(negocioId: string): Promise<Conversacion[]> {
@@ -135,7 +135,7 @@ export async function marcarLeida(id: number) {
 // Mensajes
 // ---------------------------------------------------------------
 
-const CAMPOS_MENSAJE = 'id, conversacion_id, direccion, texto, adjuntos, estado, autor_id, es_ia, idempotency_key, error, creado_en'
+const CAMPOS_MENSAJE = 'id, conversacion_id, direccion, texto, adjuntos, estado, autor_id, es_ia, idempotency_key, error, creado_en, plantilla'
 
 /** Los últimos 300 mensajes de una conversación, del más antiguo al más nuevo. */
 export async function listarMensajes(conversacionId: number): Promise<Mensaje[]> {
@@ -150,11 +150,43 @@ export async function listarMensajes(conversacionId: number): Promise<Mensaje[]>
  * Envía un mensaje de texto. `clave` identifica el envío: si la misma petición
  * llega dos veces (doble clic, reintento de red), el mensaje sale una sola vez.
  */
-export async function enviarMensaje(conversacionId: number, texto: string, clave: string): Promise<Mensaje> {
+export async function enviarMensaje(conversacionId: number, texto: string, clave: string, extra: ExtraDeEnvio = {}): Promise<Mensaje> {
   const { mensaje } = await funcion<{ mensaje: Mensaje }>(
-    'zernio-enviar', { accion: 'enviar', conversacion_id: conversacionId, texto, clave }, 'No se pudo enviar el mensaje.',
+    'zernio-enviar', { accion: 'enviar', conversacion_id: conversacionId, texto, clave, ...extra }, 'No se pudo enviar el mensaje.',
   )
   return mensaje
+}
+
+/** Lo que puede acompañar a un envío: un archivo ya subido, o una plantilla de WhatsApp con sus datos. */
+export type ExtraDeEnvio = { adjunto?: Adjunto; plantilla_id?: number; variables?: string[] }
+
+/** Tamaño máximo de un archivo para enviar (16 MB, el límite del depósito). */
+export const MAXIMO_ADJUNTO = 16 * 1024 * 1024
+
+/** Tipo de adjunto según el archivo: foto, video, audio o documento. */
+export function tipoDeArchivo(archivo: File): string {
+  const [grupo] = archivo.type.split('/')
+  return grupo === 'image' || grupo === 'video' || grupo === 'audio' ? grupo : 'file'
+}
+
+/**
+ * Sube un archivo al depósito privado "adjuntos" (carpeta del negocio y de la
+ * conversación) y devuelve los datos para enviarlo con enviarMensaje().
+ */
+export async function subirAdjunto(negocioId: string, conversacionId: number, archivo: File): Promise<Adjunto> {
+  if (archivo.size > MAXIMO_ADJUNTO) throw new Error('El archivo pesa más de 16 MB. Elige uno más liviano.')
+  const extension = archivo.name.includes('.') ? archivo.name.split('.').pop()!.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) : ''
+  const ruta = `${negocioId}/${conversacionId}/${crypto.randomUUID()}${extension ? `.${extension}` : ''}`
+  const { error } = await supabase.storage.from('adjuntos').upload(ruta, archivo, { contentType: archivo.type || undefined })
+  if (error) throw new Error('No se pudo subir el archivo. Revisa tu conexión y vuelve a intentar.')
+  return { tipo: tipoDeArchivo(archivo), ruta, mime: archivo.type, nombre: archivo.name }
+}
+
+/** Enlace temporal para ver un archivo que envió el equipo. */
+export async function enlaceDeAdjunto(ruta: string): Promise<string> {
+  const { data, error } = await supabase.storage.from('adjuntos').createSignedUrl(ruta, 60 * 60)
+  if (error || !data) throw new Error('No se pudo abrir el archivo.')
+  return data.signedUrl
 }
 
 export async function reintentarMensaje(mensajeId: number): Promise<Mensaje> {
@@ -178,15 +210,17 @@ export async function abrirAdjunto(mensajeId: number, indice: number): Promise<s
 /** Ajustes de la IA del negocio. Si nunca se guardaron, está apagada. */
 export async function leerAjustesIA(negocioId: string): Promise<AjustesIA> {
   const { data, error } = await supabase
-    .from('ajustes_ia').select('activa, instrucciones, ultimo_error, ultimo_error_en').eq('negocio_id', negocioId).maybeSingle()
+    .from('ajustes_ia').select('activa, instrucciones, solo_fuera_de_horario, traspaso, ultimo_error, ultimo_error_en').eq('negocio_id', negocioId).maybeSingle()
   revisar(error)
-  return (data as AjustesIA | null) ?? { activa: false, instrucciones: '', ultimo_error: null, ultimo_error_en: null }
+  return (data as AjustesIA | null) ?? { activa: false, instrucciones: '', solo_fuera_de_horario: false, traspaso: true, ultimo_error: null, ultimo_error_en: null }
 }
 
-export async function guardarAjustesIA(negocioId: string, activa: boolean, instrucciones: string) {
+export async function guardarAjustesIA(
+  negocioId: string, activa: boolean, instrucciones: string, opciones: { solo_fuera_de_horario?: boolean; traspaso?: boolean } = {},
+) {
   const { error } = await supabase
     .from('ajustes_ia')
-    .upsert({ negocio_id: negocioId, activa, instrucciones: instrucciones.trim(), actualizado_en: new Date().toISOString() })
+    .upsert({ negocio_id: negocioId, activa, instrucciones: instrucciones.trim(), ...opciones, actualizado_en: new Date().toISOString() })
   revisar(error)
 }
 
@@ -275,6 +309,123 @@ export async function guardarContacto(id: number, datos: Pick<Contacto, 'nombre'
   revisar(error)
   if (!data?.length) throw new Error('No tienes permiso para editar este contacto.')
   return data[0] as Contacto
+}
+
+/** Une dos contactos que son la misma persona: todo lo del duplicado pasa al principal. */
+export async function unirContactos(principalId: number, duplicadoId: number) {
+  revisar((await supabase.rpc('unir_contactos', { p_principal: principalId, p_duplicado: duplicadoId })).error)
+}
+
+// ---------------------------------------------------------------
+// Etiquetas
+// ---------------------------------------------------------------
+
+export async function listarEtiquetas(negocioId: string): Promise<Etiqueta[]> {
+  const { data, error } = await supabase.from('etiquetas').select('id, negocio_id, nombre').eq('negocio_id', negocioId).order('nombre')
+  revisar(error)
+  return (data ?? []) as Etiqueta[]
+}
+
+export async function guardarEtiqueta(negocioId: string, id: number | null, nombre: string) {
+  const { error } = id
+    ? await supabase.from('etiquetas').update({ nombre: nombre.trim() }).eq('id', id)
+    : await supabase.from('etiquetas').insert({ negocio_id: negocioId, nombre: nombre.trim() })
+  if (error?.code === '23505') throw new Error('Ya existe una etiqueta con ese nombre.')
+  revisar(error)
+}
+
+export async function borrarEtiqueta(id: number) {
+  revisar((await supabase.from('etiquetas').delete().eq('id', id)).error)
+}
+
+/** Pone o quita una etiqueta en una conversación. */
+export async function etiquetarConversacion(conversacionId: number, etiquetaId: number, poner: boolean) {
+  revisar((await supabase.rpc('etiquetar_conversacion', { p_conversacion: conversacionId, p_etiqueta: etiquetaId, p_poner: poner })).error)
+}
+
+// ---------------------------------------------------------------
+// Plantillas de WhatsApp y campañas
+// ---------------------------------------------------------------
+
+export async function listarPlantillas(negocioId: string): Promise<Plantilla[]> {
+  const { data, error } = await supabase
+    .from('plantillas_whatsapp').select('id, canal_id, nombre, idioma, categoria, estado, cuerpo, variables, compatible')
+    .eq('negocio_id', negocioId).order('nombre')
+  revisar(error)
+  return (data ?? []) as Plantilla[]
+}
+
+/** Trae de Zernio las plantillas aprobadas por Meta. Devuelve cuántas encontró. */
+export async function sincronizarPlantillas(negocioId: string): Promise<{ canales: number; plantillas: number }> {
+  return funcion('zernio-campanas', { accion: 'plantillas', negocio_id: negocioId }, 'No se pudieron traer las plantillas.')
+}
+
+/** Texto de una plantilla con sus datos puestos (los que falten quedan como {{1}}). */
+export function textoDePlantilla(cuerpo: string, variables: string[]) {
+  return variables.reduce((texto, valor, i) => (valor.trim() ? texto.replaceAll(`{{${i + 1}}}`, valor.trim()) : texto), cuerpo)
+}
+
+export async function listarCampanas(negocioId: string): Promise<Campana[]> {
+  const { data, error } = await supabase.from('campanas').select('*').eq('negocio_id', negocioId).order('creado_en', { ascending: false }).limit(200)
+  revisar(error)
+  return (data ?? []) as Campana[]
+}
+
+/** Crea la campaña en borrador y devuelve a cuántas personas llegaría. */
+export async function crearCampana(
+  negocioId: string, nombre: string, plantillaId: number, variables: string[], etiquetaId: number | null,
+): Promise<{ id: number; total: number }> {
+  const { data, error } = await supabase.rpc('crear_campana', {
+    p_negocio: negocioId, p_nombre: nombre, p_plantilla: plantillaId, p_variables: variables.map((v) => v.trim()), p_etiqueta: etiquetaId,
+  })
+  revisar(error)
+  return data as { id: number; total: number }
+}
+
+/** Envía una campaña en borrador. Solo se puede enviar una vez. */
+export async function enviarCampana(id: number): Promise<Campana> {
+  const { campana } = await funcion<{ campana: Campana }>('zernio-campanas', { accion: 'enviar', campana_id: id }, 'No se pudo enviar la campaña.')
+  return campana
+}
+
+/** Consulta en Zernio cómo va una campaña enviada. */
+export async function actualizarCampana(id: number) {
+  await funcion('zernio-campanas', { accion: 'actualizar', campana_id: id }, 'No se pudo consultar la campaña.')
+}
+
+export async function borrarCampana(id: number) {
+  revisar((await supabase.from('campanas').delete().eq('id', id)).error)
+}
+
+// ---------------------------------------------------------------
+// Horario, reparto automático y recordatorios
+// ---------------------------------------------------------------
+
+/** Zona horaria del navegador (ej: America/Guayaquil). */
+export const zonaDelNavegador = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+
+export async function leerAjustesAtencion(negocioId: string): Promise<AjustesAtencion> {
+  const { data, error } = await supabase
+    .from('ajustes_atencion')
+    .select('usar_horario, zona, dias, abre, cierra, asignacion_automatica, horas_sin_respuesta, recordar_oportunidades')
+    .eq('negocio_id', negocioId).maybeSingle()
+  revisar(error)
+  const fila = data as AjustesAtencion | null
+  if (!fila) {
+    return {
+      usar_horario: false, zona: zonaDelNavegador(), dias: [1, 2, 3, 4, 5], abre: '09:00', cierra: '18:00',
+      asignacion_automatica: false, horas_sin_respuesta: 0, recordar_oportunidades: true,
+    }
+  }
+  // La base de datos devuelve las horas con segundos (09:00:00)
+  return { ...fila, abre: fila.abre.slice(0, 5), cierra: fila.cierra.slice(0, 5) }
+}
+
+export async function guardarAjustesAtencion(negocioId: string, ajustes: AjustesAtencion) {
+  const { error } = await supabase
+    .from('ajustes_atencion')
+    .upsert({ negocio_id: negocioId, ...ajustes, dias: [...ajustes.dias].sort(), actualizado_en: new Date().toISOString() })
+  revisar(error)
 }
 
 // ---------------------------------------------------------------
@@ -414,7 +565,7 @@ export async function borrarDemo(negocioId: string) {
 // ---------------------------------------------------------------
 
 /** Zona horaria del navegador (para cortar los días y los meses de los reportes). */
-const zona = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+const zona = zonaDelNavegador
 
 /** `mes` en formato AAAA-MM. */
 export async function reporteConversaciones(negocioId: string, mes: string): Promise<FilaReporteConversaciones[]> {

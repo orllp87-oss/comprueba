@@ -1,21 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { config } from '../../config'
 import { useAuth } from '../../lib/auth'
 import { useBandeja } from '../../lib/bandeja'
 import {
-  aplicarVariables, enviarMensaje, ErrorDeFuncion, listarMensajes, listarRespuestas, marcarLeida, pausarIA, reabrirConversacion,
-  reintentarMensaje, resumirConversacion, sugerirRespuesta, ventanaDeRespuesta,
+  aplicarVariables, enviarMensaje, ErrorDeFuncion, listarMensajes, listarRespuestas, marcarLeida, MAXIMO_ADJUNTO, pausarIA, reabrirConversacion,
+  reintentarMensaje, resumirConversacion, subirAdjunto, sugerirRespuesta, tipoDeArchivo, ventanaDeRespuesta,
 } from '../../lib/crm'
 import { formatearDia } from '../../lib/formato'
 import { useNegocio } from '../../lib/negocio'
 import { supabase } from '../../lib/supabase'
-import type { Conversacion, Mensaje, RespuestaRapida } from '../../lib/tipos'
+import type { Adjunto, Conversacion, Mensaje, RespuestaRapida } from '../../lib/tipos'
 import { Aviso } from '../Aviso'
 import { Boton } from '../Boton'
 import { Esqueleto } from '../EstadoVacio'
-import { IconoAnterior, IconoCanal, IconoCerrar, IconoChispa, IconoEnviar, IconoInfo, IconoRayo } from '../Iconos'
+import { IconoAnterior, IconoCanal, IconoCerrar, IconoChispa, IconoClip, IconoEnviar, IconoInfo, IconoRayo } from '../Iconos'
 import { Burbuja } from './Burbuja'
+import { ModalPlantilla } from './ModalPlantilla'
 
 type Props = {
   conversacion: Conversacion
@@ -24,7 +25,7 @@ type Props = {
 }
 
 /** Mensaje que ya se muestra en el chat pero el servidor todavía no confirmó. */
-type Pendiente = { clave: string; texto: string; creado_en: string }
+type Pendiente = { clave: string; texto: string; creado_en: string; adjunto?: Pick<Adjunto, 'tipo' | 'nombre'> }
 
 const textos = config.textos.chat
 
@@ -81,10 +82,15 @@ export function Chat({ conversacion, onDetalles }: Props) {
   const [verRespuestas, setVerRespuestas] = useState(false)
   const [reintentando, setReintentando] = useState<number | null>(null)
   const [cambiandoIA, setCambiandoIA] = useState(false)
+  /** Archivo elegido para enviar con el próximo mensaje. */
+  const [archivo, setArchivo] = useState<File | null>(null)
+  const [subiendo, setSubiendo] = useState(false)
+  const [verPlantilla, setVerPlantilla] = useState(false)
+  const archivoRef = useRef<HTMLInputElement>(null)
   const finalRef = useRef<HTMLDivElement>(null)
   const cajaRef = useRef<HTMLTextAreaElement>(null)
   /** Último envío que no se pudo confirmar: si se reintenta el mismo texto, usa la misma clave. */
-  const sinConfirmar = useRef<{ texto: string; clave: string } | null>(null)
+  const sinConfirmar = useRef<{ texto: string; clave: string; archivo: File | null; adjunto?: Adjunto } | null>(null)
 
   const miNombre = (usuario?.user_metadata?.nombre as string | undefined) || usuario?.email || ''
 
@@ -172,30 +178,56 @@ export function Chat({ conversacion, onDetalles }: Props) {
   async function enviar(e?: FormEvent) {
     e?.preventDefault()
     const mensaje = texto.trim()
-    if (!mensaje || bloqueado || !enLinea) return
+    const elegido = archivo
+    if ((!mensaje && !elegido) || bloqueado || !enLinea || subiendo) return
+    if (elegido && conversacion.plataforma === 'tiktok' && (mensaje || tipoDeArchivo(elegido) !== 'image')) {
+      return setError(textos.adjuntoTiktok)
+    }
 
-    // Si el intento anterior del mismo texto no se pudo confirmar, se reusa su clave:
-    // así, si en realidad había llegado al servidor, no sale dos veces.
-    const clave = sinConfirmar.current?.texto === mensaje ? sinConfirmar.current.clave : crypto.randomUUID()
+    // Si el intento anterior del mismo mensaje no se pudo confirmar, se reusa su clave
+    // (y el archivo ya subido): así, si en realidad había llegado al servidor, no sale dos veces.
+    const previo = sinConfirmar.current?.texto === mensaje && sinConfirmar.current.archivo === elegido ? sinConfirmar.current : null
+    const clave = previo?.clave ?? crypto.randomUUID()
     sinConfirmar.current = null
 
-    setPendientes((lista) => [...lista.filter((p) => p.clave !== clave), { clave, texto: mensaje, creado_en: new Date().toISOString() }])
+    setPendientes((lista) => [
+      ...lista.filter((p) => p.clave !== clave),
+      { clave, texto: mensaje, creado_en: new Date().toISOString(), adjunto: elegido ? { tipo: tipoDeArchivo(elegido), nombre: elegido.name } : undefined },
+    ])
     setTexto('')
+    setArchivo(null)
     setError('')
     setAvisoIA('')
     setVerRespuestas(false)
 
+    let adjunto = previo?.adjunto
     try {
-      poner(await enviarMensaje(id, mensaje, clave))
+      if (elegido && !adjunto) {
+        setSubiendo(true)
+        adjunto = await subirAdjunto(negocio.id, id, elegido)
+      }
+      poner(await enviarMensaje(id, mensaje, clave, adjunto ? { adjunto } : {}))
       actualizar(id)
     } catch (err) {
       setPendientes((lista) => lista.filter((p) => p.clave !== clave))
-      // El texto vuelve a la caja para no perderlo
+      // El texto y el archivo vuelven a la caja para no perderlos
       setTexto((actual) => actual || mensaje)
+      setArchivo((actual) => actual ?? elegido)
       setError((err as Error).message)
-      if (err instanceof ErrorDeFuncion && err.codigo === 'sin_conexion') sinConfirmar.current = { texto: mensaje, clave }
+      if (err instanceof ErrorDeFuncion && err.codigo === 'sin_conexion') sinConfirmar.current = { texto: mensaje, clave, archivo: elegido, adjunto }
       cargar()
+    } finally {
+      setSubiendo(false)
     }
+  }
+
+  function elegirArchivo(e: ChangeEvent<HTMLInputElement>) {
+    const elegido = e.target.files?.[0] ?? null
+    e.target.value = ''
+    if (!elegido) return
+    if (elegido.size > MAXIMO_ADJUNTO) return setError('El archivo pesa más de 16 MB. Elige uno más liviano.')
+    setError('')
+    setArchivo(elegido)
   }
 
   async function reintentar(m: Mensaje) {
@@ -292,7 +324,8 @@ export function Chat({ conversacion, onDetalles }: Props) {
     const enEspera = pendientes
       .filter((p) => !claves.has(p.clave))
       .map((p) => ({
-        id: null as number | null, clave: p.clave, direccion: 'saliente' as const, texto: p.texto, adjuntos: [],
+        id: null as number | null, clave: p.clave, direccion: 'saliente' as const, texto: p.texto,
+        adjuntos: (p.adjunto ? [p.adjunto] : []) as Adjunto[], plantilla: null as Mensaje['plantilla'],
         estado: 'enviando' as const, autor_id: usuario?.id ?? null, es_ia: false, error: null, creado_en: p.creado_en,
       }))
     return [...(mensajes ?? []).map((m) => ({ ...m, clave: `m${m.id}` })), ...enEspera]
@@ -346,7 +379,13 @@ export function Chat({ conversacion, onDetalles }: Props) {
                 {cambiaDia && <p className="py-1 text-center text-xs font-medium text-tinta-suave first-letter:uppercase">{dia}</p>}
                 <Burbuja
                   mensaje={m}
-                  autor={m.direccion !== 'saliente' ? undefined : m.es_ia ? textos.autorIA : m.autor_id ? nombreAgente(m.autor_id) : undefined}
+                  autor={
+                    m.direccion !== 'saliente'
+                      ? undefined
+                      : [m.es_ia ? textos.autorIA : m.autor_id ? nombreAgente(m.autor_id) : null, m.plantilla ? textos.autorPlantilla.toLowerCase() : null]
+                          .filter(Boolean)
+                          .join(', ') || undefined
+                  }
                   onReintentar={m.id !== null && m.estado === 'fallo' && !bloqueado ? () => reintentar(m as Mensaje) : undefined}
                   reintentando={reintentando === m.id}
                 />
@@ -384,7 +423,17 @@ export function Chat({ conversacion, onDetalles }: Props) {
             )}
           </div>
         ) : ventana === 'cerrada' ? (
-          <Aviso tipo="info">{conversacion.plataforma === 'whatsapp' ? textos.ventanaWhatsapp : conversacion.plataforma === 'tiktok' ? textos.ventanaTiktok : textos.ventanaMeta}</Aviso>
+          conversacion.plataforma === 'whatsapp' ? (
+            // WhatsApp: con la ventana cerrada solo se puede enviar una plantilla aprobada
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <Aviso tipo="info">{textos.ventanaWhatsapp}</Aviso>
+              <Boton onClick={() => setVerPlantilla(true)} disabled={!enLinea}>
+                {textos.enviarPlantilla}
+              </Boton>
+            </div>
+          ) : (
+            <Aviso tipo="info">{conversacion.plataforma === 'tiktok' ? textos.ventanaTiktok : textos.ventanaMeta}</Aviso>
+          )
         ) : (
           ventana === 'humano' && <p className="text-xs leading-relaxed text-tinta-suave">{textos.etiquetaHumana}</p>
         )}
@@ -417,6 +466,18 @@ export function Chat({ conversacion, onDetalles }: Props) {
         )}
 
         <form onSubmit={enviar} className="space-y-3">
+          {/* Archivo elegido para enviar */}
+          {archivo && !bloqueado && (
+            <div className="flex items-center gap-2 rounded-2xl bg-lienzo py-2 pr-2 pl-4 text-[13px]">
+              <IconoClip className="size-4 shrink-0 text-tinta-suave" />
+              <span className="min-w-0 flex-1 truncate font-medium">{archivo.name}</span>
+              <button type="button" onClick={() => setArchivo(null)} aria-label={textos.quitarAdjunto} className="rounded-full p-1.5 text-tinta-suave hover:bg-white">
+                <IconoCerrar className="size-4" />
+              </button>
+            </div>
+          )}
+          {subiendo && <p className="text-xs font-medium text-tinta-suave" role="status">{textos.subiendo}</p>}
+          <input ref={archivoRef} type="file" className="hidden" onChange={elegirArchivo} aria-label={textos.adjuntar} accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" />
           <div className="flex items-end gap-2">
             <textarea
               ref={cajaRef}
@@ -430,12 +491,26 @@ export function Chat({ conversacion, onDetalles }: Props) {
               aria-label={textos.escribir}
               className="block min-h-11 min-w-0 flex-1 resize-none rounded-[22px] bg-lienzo px-5 py-2.5 text-[15px] leading-relaxed transition placeholder:text-tinta-suave/60 focus:bg-white focus:ring-2 focus:ring-primario focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             />
-            <Boton type="submit" disabled={bloqueado || !enLinea || !texto.trim()} aria-label={textos.enviar}>
+            <Boton type="submit" disabled={bloqueado || !enLinea || subiendo || (!texto.trim() && !archivo)} aria-label={textos.enviar}>
               <IconoEnviar className="size-4" />
               <span className="hidden sm:inline">{textos.enviar}</span>
             </Boton>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => (conversacion.plataforma === 'bluesky' ? setError(textos.sinAdjuntosBluesky) : archivoRef.current?.click())}
+              disabled={bloqueado || subiendo}
+              className={claseAccion}
+            >
+              <IconoClip className="size-4" />
+              {textos.adjuntar}
+            </button>
+            {conversacion.plataforma === 'whatsapp' && ventana !== 'cerrada' && (
+              <button type="button" onClick={() => setVerPlantilla(true)} disabled={cerrada || !enLinea} className={claseAccion}>
+                {textos.enviarPlantilla}
+              </button>
+            )}
             <button type="button" onClick={abrirRespuestas} disabled={bloqueado} aria-expanded={verRespuestas} className={claseAccion}>
               <IconoRayo className="size-4" />
               {textos.respuestaRapida}
@@ -450,6 +525,18 @@ export function Chat({ conversacion, onDetalles }: Props) {
           </div>
         </form>
       </div>
+
+      {verPlantilla && (
+        <ModalPlantilla
+          conversacion={conversacion}
+          onCerrar={() => setVerPlantilla(false)}
+          onEnviada={(m) => {
+            setVerPlantilla(false)
+            poner(m)
+            actualizar(id)
+          }}
+        />
+      )}
     </div>
   )
 }

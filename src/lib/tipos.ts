@@ -132,6 +132,10 @@ export type Conversacion = {
   cerrada_en: string | null
   /** Una persona pidió que la IA deje de responder esta conversación. */
   ia_pausada: boolean
+  /** La IA pasó el chat a una persona y todavía nadie respondió. */
+  pide_persona: boolean
+  /** Etiquetas puestas a la conversación (se piden junto con ella). */
+  etiquetas?: { etiqueta_id: number }[]
   /** Datos del contacto (se piden junto con la conversación). */
   contacto: Pick<Contacto, 'id' | 'nombre' | 'telefono'> | null
 }
@@ -140,6 +144,10 @@ export type Conversacion = {
 export type AjustesIA = {
   activa: boolean
   instrucciones: string
+  /** La IA responde solo cuando el negocio está fuera de su horario de atención. */
+  solo_fuera_de_horario: boolean
+  /** La IA pasa el chat a una persona cuando el cliente lo pide o no sabe la respuesta. */
+  traspaso: boolean
   ultimo_error: string | null
   ultimo_error_en: string | null
 }
@@ -150,6 +158,8 @@ export type Adjunto = {
   /** image, video, audio, file, sticker, reaction... */
   tipo: string
   url?: string | null
+  /** Archivo enviado por el equipo: su ruta en el depósito "adjuntos". */
+  ruta?: string
   mime?: string
   nombre?: string
   emoji?: string
@@ -168,6 +178,62 @@ export type Mensaje = {
   idempotency_key: string | null
   error: string | null
   creado_en: string
+  /** Plantilla de WhatsApp con la que salió el mensaje. */
+  plantilla?: { nombre: string; idioma: string; variables: string[] } | null
+}
+
+/** Etiqueta para marcar conversaciones (tabla etiquetas). */
+export type Etiqueta = { id: number; negocio_id: string; nombre: string }
+
+/** Plantilla de WhatsApp aprobada por Meta (tabla plantillas_whatsapp). */
+export type Plantilla = {
+  id: number
+  canal_id: number
+  nombre: string
+  idioma: string
+  categoria: string | null
+  /** APPROVED, PENDING, REJECTED, PAUSED... Solo APPROVED se puede enviar. */
+  estado: string
+  cuerpo: string
+  variables: number
+  compatible: boolean
+}
+
+export type EstadoCampana = 'borrador' | 'enviando' | 'enviada' | 'cancelada' | 'fallo'
+
+/** Envío masivo de una plantilla de WhatsApp (tabla campanas). */
+export type Campana = {
+  id: number
+  negocio_id: string
+  nombre: string
+  canal_id: number
+  plantilla_nombre: string
+  texto: string
+  etiqueta_id: number | null
+  estado: EstadoCampana
+  zernio_broadcast_id: string | null
+  total: number
+  enviados: number
+  entregados: number
+  leidos: number
+  fallidos: number
+  error: string | null
+  creado_en: string
+  enviada_en: string | null
+}
+
+/** Horario, reparto automático y recordatorios (tabla ajustes_atencion). */
+export type AjustesAtencion = {
+  usar_horario: boolean
+  zona: string
+  /** 1 = lunes ... 7 = domingo */
+  dias: number[]
+  /** HH:MM */
+  abre: string
+  cierra: string
+  asignacion_automatica: boolean
+  horas_sin_respuesta: number
+  recordar_oportunidades: boolean
 }
 
 export type Etapa = 'nueva' | 'contactado' | 'propuesta' | 'ganada' | 'perdida'

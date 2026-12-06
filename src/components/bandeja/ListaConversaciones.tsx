@@ -13,7 +13,8 @@ type Props = {
 
 /** Lista de conversaciones de la bandeja: canal, nombre, último mensaje, hora, no leídos y agente. */
 export function ListaConversaciones({ conversaciones, activaId }: Props) {
-  const { nombreAgente } = useBandeja()
+  const { nombreAgente, etiquetas } = useBandeja()
+  const nombreEtiqueta = (id: number) => etiquetas.find((e) => e.id === id)?.nombre
 
   return (
     <ul className="divide-y divide-linea" aria-label="Conversaciones">
@@ -51,6 +52,19 @@ export function ListaConversaciones({ conversaciones, activaId }: Props) {
                 <p className="mt-1 truncate text-xs text-tinta-suave">
                   {c.agente_id ? nombreAgente(c.agente_id) : config.textos.bandeja.sinAsignar}
                 </p>
+                {(c.pide_persona || (c.etiquetas?.length ?? 0) > 0) && (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {c.pide_persona && (
+                      <span className="rounded-full bg-primario px-2 py-0.5 text-[11px] font-medium text-primario-texto">{config.textos.bandeja.pidePersona}</span>
+                    )}
+                    {c.etiquetas?.map((e) => {
+                      const texto = nombreEtiqueta(e.etiqueta_id)
+                      return texto ? (
+                        <span key={e.etiqueta_id} className="rounded-full bg-lavado px-2 py-0.5 text-[11px] font-medium text-tinta">{texto}</span>
+                      ) : null
+                    })}
+                  </div>
+                )}
               </div>
             </Link>
           </li>

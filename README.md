@@ -19,7 +19,9 @@ Un CRM con una **bandeja única** donde llegan los mensajes de **WhatsApp, Insta
 - **Modo demo**: simula mensajes de clientes sin cuenta de Zernio.
 - **Marca en un solo archivo**: nombre, logo, colores, textos, moneda e idioma en `src/config.ts`.
 
-**No incluye (versión 1):** respuestas automáticas de la IA sin revisión, plantillas de WhatsApp y campañas masivas, comentarios de publicaciones, otros canales (Telegram, TikTok, SMS, correo), llamadas y adjuntos salientes (al enviar solo va texto; los adjuntos que envía el cliente sí se ven).
+**Versión 2:** plantillas de WhatsApp (para escribir pasadas las 24 horas), envío de archivos, etiquetas, campañas, horario de atención, traspaso de la IA a una persona, reparto automático de conversaciones, recordatorios de seguimiento y unir contactos. Están explicadas en [Versión 2](#versión-2).
+
+**No incluye:** comentarios de publicaciones, otros canales (SMS, correo), llamadas, crear plantillas de WhatsApp desde la app (se crean en el panel de Zernio) y plantillas con imagen o botones con datos.
 
 Hecha con React + Vite + TypeScript + Tailwind CSS + Supabase.
 
@@ -222,6 +224,9 @@ En local no hace falta: los correos se ven en <http://127.0.0.1:54324>.
 | Contactos | Todos | Los de sus conversaciones |
 | Oportunidades | Todas | Las suyas |
 | Respuestas rápidas | Crear, editar y borrar | Usar |
+| Etiquetas | Crear y borrar | Poner y quitar en sus conversaciones |
+| Campañas, horario, reparto y recordatorios | Sí | No |
+| Unir contactos | Sí | No |
 | Canales, equipo y exportar a Excel | Sí | No |
 | Reportes | De todo el equipo | Solo los suyos |
 
@@ -232,7 +237,7 @@ Los permisos se aplican en la pantalla **y** en la base de datos (RLS): un agent
 
 ### Reglas de cada canal
 
-- **WhatsApp:** solo se puede escribir texto libre dentro de las **24 horas** siguientes al último mensaje del cliente. Pasado ese tiempo la caja de texto se desactiva y lo explica (las plantillas llegan en la versión 2).
+- **WhatsApp:** solo se puede escribir texto libre dentro de las **24 horas** siguientes al último mensaje del cliente. Pasado ese tiempo la caja de texto se desactiva y aparece el botón **Enviar plantilla**, que es lo único que WhatsApp permite.
 - **Instagram y Facebook:** se puede responder hasta **7 días** después del último mensaje del cliente. Pasadas las primeras 24 horas el CRM envía la respuesta como mensaje de un agente humano, como indica la documentación de Zernio.
 - **Telegram, X y Bluesky:** no tienen ventana de tiempo; se puede responder cuando sea. Los mensajes de X y Bluesky pueden tardar unos minutos en llegar, porque Zernio los consulta cada cierto tiempo.
 - **TikTok:** solo se puede responder (el negocio no inicia la conversación), dentro de las **48 horas** siguientes al último mensaje del cliente y hasta **10 respuestas** por cada mensaje suyo. Requiere una cuenta Business con la mensajería aprobada por TikTok.
@@ -261,6 +266,19 @@ Los permisos se aplican en la pantalla **y** en la base de datos (RLS): un agent
 - **Resumir** muestra en 3 líneas qué quiere el cliente, qué se le ofreció y qué falta.
 - Si la IA falla, aparece un aviso y se sigue escribiendo a mano.
 - Cada uso consume saldo de tu cuenta de IA.
+
+### Versión 2
+
+- **Plantillas de WhatsApp.** Se crean y se envían a revisión de Meta en tu panel de Zernio. En la pantalla **Campañas** pulsa **Traer plantillas** para verlas en la app. En el chat, el botón **Enviar plantilla** deja elegir una aprobada, completar sus datos y ver cómo le llegará al cliente. La app envía plantillas de texto con datos numerados (`{{1}}`, `{{2}}`); las que llevan imagen, botones con datos o datos con nombre aparecen como no compatibles.
+- **Archivos.** El botón **Adjuntar archivo** envía fotos, videos, audios y documentos de hasta 16 MB. Se guardan en el depósito privado `adjuntos` de Supabase Storage y la plataforma los descarga con un enlace temporal. Cada red tiene sus límites: Bluesky no acepta archivos y TikTok solo una imagen sin texto.
+- **Etiquetas.** El Dueño las crea en **Atención**. Cualquiera las pone o quita en el panel de detalles del chat y la bandeja se filtra por etiqueta.
+- **Campañas.** Envían una plantilla aprobada a los contactos que escribieron por ese número de WhatsApp (todos, o solo los de una etiqueta; hasta 1000 por campaña). Los datos de la plantilla son iguales para todos. Una campaña se envía **una sola vez**; **Actualizar** trae de Zernio cuántos se entregaron y leyeron. Meta cobra cada plantilla y los números nuevos tienen un límite diario de personas.
+- **Horario de atención y traspaso.** En **Atención** defines días, horas y zona horaria. En **Asistente IA** puedes elegir que la IA responda **solo fuera del horario**, y que **pase el chat a una persona** cuando el cliente lo pide, tiene un reclamo o la IA no sabe la respuesta: la IA se detiene en ese chat, el equipo recibe un aviso y la conversación aparece con la marca "Pide una persona".
+- **Reparto automático.** Con el reparto encendido, cada conversación nueva se asigna por turnos a un agente activo (no al Dueño).
+- **Recordatorios.** Cada hora la base de datos revisa las oportunidades cuya próxima acción vence hoy o ya venció, y las conversaciones donde el cliente lleva sin respuesta más horas de las que elegiste. Los avisos llegan a la campana.
+- **Unir contactos.** En la ficha de un contacto, **Unir con otro contacto** pasa los canales, conversaciones y oportunidades del duplicado al contacto que estás viendo. No se puede deshacer.
+
+Con el **modo demo** se puede probar todo sin Zernio: el WhatsApp de demostración trae dos plantillas de ejemplo y las campañas se marcan como enviadas sin salir a ningún teléfono.
 
 ### Reportes
 
@@ -360,6 +378,7 @@ supabase/
     zernio-respaldo/   <- revisión de cada 15 minutos
     zernio-canales/    <- cuentas conectadas y estado de Zernio
     zernio-adjunto/    <- entrega al chat las fotos, audios y documentos entrantes
+    zernio-campanas/   <- trae las plantillas de WhatsApp y envía las campañas
     ia-conversacion/   <- "Sugerir con IA" y "Resumir"
     ia-responder/      <- la IA responde en los canales de demostración
     invitar-miembro/   <- invitaciones del equipo

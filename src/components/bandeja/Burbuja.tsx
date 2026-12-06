@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { config } from '../../config'
-import { abrirAdjunto } from '../../lib/crm'
+import { abrirAdjunto, enlaceDeAdjunto } from '../../lib/crm'
 import { formatearHora } from '../../lib/formato'
 import type { Adjunto, EstadoMensaje, Mensaje } from '../../lib/tipos'
 import { IconoClip } from '../Iconos'
@@ -84,7 +84,8 @@ const NOMBRES: Record<string, string> = {
 }
 
 /**
- * Adjunto entrante: vista previa (fotos) o enlace para abrirlo.
+ * Adjunto: vista previa (fotos) o enlace para abrirlo.
+ * Los que envió el equipo están en el depósito de la app (`ruta`) y se abren con un enlace temporal.
  * Los archivos de la app (demo) se muestran directo. Los de las plataformas se
  * piden al servidor (función zernio-adjunto), porque WhatsApp exige la llave
  * de Zernio para descargarlos y los enlaces de Instagram y Facebook caducan.
@@ -104,7 +105,7 @@ function VistaAdjunto({ adjunto, mensajeId, indice, saliente }: { adjunto: Adjun
   )
 
   if (adjunto.tipo === 'reaction' || adjunto.tipo === 'sticker') return null
-  if (!adjunto.url) return <p className="italic opacity-80">{NOMBRES[adjunto.tipo] ?? textos.marcadores.adjunto}</p>
+  if (!adjunto.url && !adjunto.ruta) return <p className="italic opacity-80">{NOMBRES[adjunto.tipo] ?? textos.marcadores.adjunto}</p>
 
   const nombre = adjunto.nombre || NOMBRES[adjunto.tipo] || textos.marcadores.adjunto
   const claseEnlace = `inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px] font-medium transition ${
@@ -116,7 +117,7 @@ function VistaAdjunto({ adjunto, mensajeId, indice, saliente }: { adjunto: Adjun
     setCargando(true)
     setError(false)
     try {
-      const url = await abrirAdjunto(mensajeId, indice)
+      const url = adjunto.ruta ? await enlaceDeAdjunto(adjunto.ruta) : await abrirAdjunto(mensajeId, indice)
       setDireccion(url)
       // Fotos y audios se muestran en el chat; lo demás se abre en otra pestaña
       if (adjunto.tipo !== 'image' && adjunto.tipo !== 'audio') window.open(url, '_blank', 'noopener')

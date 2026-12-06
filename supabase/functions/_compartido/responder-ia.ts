@@ -48,7 +48,11 @@ export async function responderConIA(admin: Admin, conversacionId: number, mensa
       '',
       'Escribe el siguiente mensaje del negocio para este cliente.',
     ].join('\n')
-    const texto = await preguntarIA(instrucciones(String(contexto.negocio ?? 'el negocio'), String(contexto.instrucciones ?? '')), pedido)
+    const conTraspaso = contexto.traspaso !== false
+    const respuesta = await preguntarIA(instrucciones(String(contexto.negocio ?? 'el negocio'), String(contexto.instrucciones ?? ''), conTraspaso), pedido)
+    // Si la IA empieza con la marca, el chat pasa a una persona después de enviar el mensaje
+    const traspaso = conTraspaso && respuesta.includes(MARCA_TRASPASO)
+    const texto = respuesta.replaceAll(MARCA_TRASPASO, '').trim()
     if (!texto) throw new Error('La IA no devolvió una respuesta.')
 
     // 3) Guardar (la base de datos vuelve a comprobar que nadie detuvo la IA
@@ -56,6 +60,7 @@ export async function responderConIA(admin: Admin, conversacionId: number, mensa
     const datos = await llamar(admin, 'zernio_preparar_envio_ia', { p_conversacion: conversacionId, p_mensaje: mensajeId, p_texto: texto })
     if (!datos) return 'omitido'
     await despachar(admin, datos as DatosEnvio, { sinRespuestaDemo: true })
+    if (traspaso) await llamar(admin, 'zernio_ia_traspaso', { p_conversacion: conversacionId })
     await llamar(admin, 'zernio_ia_error', { p_negocio: negocioId, p_error: null }).catch(() => undefined)
     return 'enviado'
   } catch (error) {
@@ -82,8 +87,11 @@ export async function responderUltimoConIA(admin: Admin, conversacionId: number)
   return responderConIA(admin, conversacionId, data.id as number)
 }
 
-function instrucciones(negocio: string, delNegocio: string) {
-  return `Eres el asistente virtual de "${negocio}" y atiendes a sus clientes por chat (WhatsApp, Instagram o Facebook). Tu mensaje se envía directo al cliente, sin que nadie lo revise.
+/** Marca con la que la IA avisa que el chat debe pasar a una persona (no se le muestra al cliente). */
+const MARCA_TRASPASO = '[PERSONA]'
+
+function instrucciones(negocio: string, delNegocio: string, conTraspaso: boolean) {
+  return `Eres el asistente virtual de "${negocio}" y atiendes a sus clientes por chat (WhatsApp, Instagram y otras redes). Tu mensaje se envía directo al cliente, sin que nadie lo revise.
 
 ${delNegocio.trim() ? `Esto es lo que el negocio te indicó. Es tu única fuente de datos sobre productos, precios, horarios y políticas:\n<negocio>\n${delNegocio.trim()}\n</negocio>` : 'El negocio todavía no te dio información sobre sus productos, precios ni horarios.'}
 
@@ -95,6 +103,6 @@ Cómo debe ser la respuesta:
 - Responde a lo último que preguntó o pidió el cliente.
 - No inventes precios, fechas, existencias ni promesas. Si el dato no está en lo que te indicó el negocio ni en la conversación, dile al cliente que una persona del equipo se lo confirmará en breve.
 - Si el cliente pide hablar con una persona, dile que alguien del equipo lo atenderá en breve.
-
+${conTraspaso ? `- Cuando el cliente pida hablar con una persona, tenga un reclamo, o no puedas responderle con los datos que tienes, empieza tu mensaje con ${MARCA_TRASPASO} (así el equipo recibe el aviso y continúa el chat). En los demás casos no uses esa marca.\n` : ''}
 Devuelve únicamente el texto del mensaje, sin comillas y sin explicaciones.`
 }

@@ -248,7 +248,7 @@ marca/             <- archivos originales de la marca (no se publican)
 Lo de arriba son las reglas de app-base. Esto es lo propio de esta app (PRD: MVP v1).
 
 - **Roles:** `dueno` y `agente`. Permisos: `conversaciones.ver`, `conversaciones.todas`, `respuestas.editar`,
-  `canales.ver`, `reportes.ver` (más los base). El Agente ve solo sus conversaciones y las sin asignar (RLS).
+  `canales.ver`, `reportes.ver`, `campanas.gestionar`, `etiquetas.editar` (más los base). El Agente ve solo sus conversaciones y las sin asignar (RLS).
 - **Canales:** WhatsApp, Instagram, Facebook, Telegram, X (`twitter`), TikTok y Bluesky. La lista vive en tres sitios que deben coincidir:
   `PLATAFORMAS` en `supabase/functions/_compartido/zernio.ts`, los `check` de la migración `*_mas_canales.sql` y `canalesNombres` en `src/config.ts`
   (más su logo en `IconoCanal`). Las ventanas para responder están en `privado.exigir_ventana` y en `ventanaDeRespuesta` (`src/lib/crm.ts`).
@@ -267,5 +267,10 @@ Lo de arriba son las reglas de app-base. Esto es lo propio de esta app (PRD: MVP
   (`supabase/functions/_compartido/responder-ia.ts`, llamado desde `zernio-webhook`, `zernio-respaldo` e `ia-responder` para la demo).
   "Detener IA" en el chat pone `conversaciones.ia_pausada` y deja la conversación con quien lo pidió. Los mensajes de la IA llevan `mensajes.es_ia`.
   En las pruebas la IA es simulada (`ANTHROPIC_BASE_URL` en `pruebas/funciones.env`).
-- **Versión 2 (no construir sin pedirlo):** plantillas de WhatsApp, campañas, comentarios,
-  adjuntos salientes, etiquetas, unir contactos, horario de atención y asignación automática.
+- **Versión 2 (construida, migración `*_version_2.sql`):** plantillas de WhatsApp (`plantillas_whatsapp`, las trae `zernio-campanas`),
+  adjuntos salientes (depósito privado `adjuntos`, ruta `<negocio>/<conversación>/<archivo>`), etiquetas, campañas (`campanas`, se envían
+  una sola vez por `POST /v1/broadcasts`), horario y reparto (`ajustes_atencion`), traspaso de la IA (marca `[PERSONA]` en `responder-ia.ts`,
+  `conversaciones.pide_persona`), recordatorios (`privado.enviar_recordatorios`, cada hora) y `unir_contactos`.
+  Permisos nuevos del Dueño: `campanas.gestionar` y `etiquetas.editar`. `preparar_envio` acepta un adjunto o una plantilla.
+- **Componente nuevo que conviene pasar a app-base:** `Interruptor`.
+- **Todavía no (no construir sin pedirlo):** comentarios de publicaciones, crear plantillas desde la app y plantillas con imagen o botones con datos.

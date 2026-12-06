@@ -44,7 +44,7 @@ test('la respuesta enviada desde el CRM muestra su estado, y el mensaje del clie
 
   const respuesta = texto()
   await caja(page).fill(respuesta)
-  await page.getByRole('button', { name: chat.enviar }).click()
+  await page.getByRole('button', { name: chat.enviar, exact: true }).click()
 
   // Aparece al instante y recorre los estados: enviado, entregado y leído
   const burbuja = enviados(page).filter({ hasText: respuesta })
@@ -76,7 +76,7 @@ test('WhatsApp fuera de la ventana de 24 horas: la caja se desactiva y explica p
   await page.goto(`/conversaciones/${antigua.id}`)
   await expect(page.getByText(chat.ventanaWhatsapp)).toBeVisible()
   await expect(caja(page)).toBeDisabled()
-  await expect(page.getByRole('button', { name: chat.enviar })).toBeDisabled()
+  await expect(page.getByRole('button', { name: chat.enviar, exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: chat.sugerir })).toBeDisabled()
 
   // Dentro de las 24 horas sí se puede escribir
@@ -107,7 +107,7 @@ test('la sugerencia de la IA queda editable en la caja y nunca se envía sola', 
 
   // Se puede editar antes de enviar
   await caja(page).fill('El envío a Cuenca cuesta $5. ¿Te lo preparo?')
-  await page.getByRole('button', { name: chat.enviar }).click()
+  await page.getByRole('button', { name: chat.enviar, exact: true }).click()
   await expect(enviados(page).filter({ hasText: '¿Te lo preparo?' })).toBeVisible()
 })
 
@@ -125,7 +125,7 @@ test('si la IA falla, hay un aviso claro y el chat sigue funcionando', async ({ 
 
   const manual = texto()
   await caja(page).fill(manual)
-  await page.getByRole('button', { name: chat.enviar }).click()
+  await page.getByRole('button', { name: chat.enviar, exact: true }).click()
   await expect(enviados(page).filter({ hasText: manual })).toBeVisible()
 })
 
@@ -157,7 +157,7 @@ test('sin conexión: aviso, no se puede enviar y el texto escrito no se pierde',
 
   await context.setOffline(true)
   await expect(page.getByText(chat.sinConexion)).toBeVisible()
-  await expect(page.getByRole('button', { name: chat.enviar })).toBeDisabled()
+  await expect(page.getByRole('button', { name: chat.enviar, exact: true })).toBeDisabled()
   await expect(caja(page)).toHaveValue('Texto que no se debe perder')
 
   await context.setOffline(false)

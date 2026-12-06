@@ -4,7 +4,7 @@ import { config } from '../../config'
 import { useAuth } from '../../lib/auth'
 import { useBandeja } from '../../lib/bandeja'
 import {
-  asignarConversacion, cerrarConversacion, identidadesDeContacto, leerContacto, oportunidadesAbiertas,
+  asignarConversacion, cerrarConversacion, etiquetarConversacion, identidadesDeContacto, leerContacto, oportunidadesAbiertas,
   reabrirConversacion, tomarConversacion,
 } from '../../lib/crm'
 import { formatearFecha, formatearMoneda } from '../../lib/formato'
@@ -36,7 +36,7 @@ export function textoIdentidad(i: Identidad) {
 export function PanelContacto({ conversacion }: Props) {
   const { usuario } = useAuth()
   const { puede } = useNegocio()
-  const { agentes, nombreAgente, actualizar } = useBandeja()
+  const { agentes, nombreAgente, actualizar, etiquetas } = useBandeja()
   const [contacto, setContacto] = useState<Contacto | null>(null)
   const [identidades, setIdentidades] = useState<Identidad[]>([])
   const [oportunidades, setOportunidades] = useState<Oportunidad[] | null>(null)
@@ -114,6 +114,34 @@ export function PanelContacto({ conversacion }: Props) {
             <Link to={`/contactos/${contacto.id}`} className="inline-block pt-2 text-[13px] font-medium text-primario hover:underline">
               {textos.verFicha}
             </Link>
+          </div>
+        )}
+      </section>
+
+      {/* Etiquetas: se pulsan para ponerlas o quitarlas */}
+      <section>
+        <h3 className={titulo}>{textos.etiquetas}</h3>
+        {etiquetas.length === 0 ? (
+          <p className="mt-2 text-[13px] leading-relaxed text-tinta-suave">{textos.sinEtiquetas}</p>
+        ) : (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {etiquetas.map((e) => {
+              const puesta = Boolean(conversacion.etiquetas?.some((x) => x.etiqueta_id === e.id))
+              return (
+                <button
+                  key={e.id}
+                  type="button"
+                  aria-pressed={puesta}
+                  disabled={ocupado}
+                  onClick={() => hacer(() => etiquetarConversacion(conversacion.id, e.id, !puesta))}
+                  className={`h-8 rounded-full px-3 text-[13px] font-medium transition disabled:opacity-50 ${
+                    puesta ? 'bg-primario text-primario-texto' : 'bg-lavado text-tinta hover:bg-lavado-fuerte'
+                  }`}
+                >
+                  {e.nombre}
+                </button>
+              )
+            })}
           </div>
         )}
       </section>

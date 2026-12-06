@@ -15,6 +15,8 @@
  *    • GET  /inbox/conversations/{id}/messages
  *    • POST /inbox/conversations/{id}/messages  (Idempotency-Key)
  *    • POST /inbox/conversations/{id}/read
+ *    • GET  /whatsapp/templates            -> plantillas aprobadas por Meta
+ *    • POST /broadcasts, /broadcasts/{id}/recipients, /broadcasts/{id}/send  -> campañas
  *
  *  Secrets:
  *    ZERNIO_API_KEY         llave de la API (empieza con sk_)
@@ -42,6 +44,9 @@ export type Admin = {
   rpc: (funcion: string, argumentos?: Record<string, unknown>) => PromiseLike<{ data: any; error: { message: string; code?: string } | null }>
   // deno-lint-ignore no-explicit-any
   from: (tabla: string) => any
+  /** Depósito de archivos (adjuntos que envía el equipo). */
+  // deno-lint-ignore no-explicit-any
+  storage: { from: (deposito: string) => any }
 }
 
 // deno-lint-ignore no-explicit-any
@@ -123,6 +128,9 @@ export function motivoDeError(r: Respuesta): string {
   if (r.estado === 0) return 'No se pudo conectar con Zernio.'
   if (r.estado === 401) return 'La llave de Zernio no es válida. Revisa ZERNIO_API_KEY en los secrets de Supabase.'
   if (r.estado === 402) return 'Tu plan de Zernio no permite esta acción. Revisa tu cuenta en Zernio.'
+  // WhatsApp fuera de las 24 horas (Meta 131047): solo acepta plantillas
+  if (Number(r.cuerpo?.platformError?.code) === 131047) return 'Pasaron más de 24 horas. WhatsApp solo permite enviar una plantilla aprobada.'
+  if (codigo === 'attachment_fetch_failed') return 'La plataforma no pudo descargar el archivo. Vuelve a adjuntarlo.'
   if (codigo === 'PLATFORM_LIMITATION') return `La plataforma no permite esto${texto ? `: ${texto}` : '.'}`
   if (codigo === 'platform_api_error') return `La plataforma rechazó el mensaje${texto ? `: ${texto}` : '.'}`
   if (codigo === 'not_thread_owner') return 'Otra aplicación tiene el control de este chat en Meta. Revisa la configuración de la página.'

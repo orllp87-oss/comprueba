@@ -175,7 +175,7 @@ describe('ventana de 24 horas de WhatsApp', () => {
     const antes = (await mensajesDe(conversacionId)).length
     const r = await enviar(agente, 'Fuera de la ventana')
     expect(r.estado).toBe(400)
-    expect(r.cuerpo.error).toBe('Pasaron más de 24 horas. WhatsApp solo permite plantillas aprobadas (disponible en la versión 2).')
+    expect(r.cuerpo.error).toBe('Pasaron más de 24 horas. WhatsApp solo permite enviar una plantilla aprobada.')
     expect(r.cuerpo.codigo).toBe('ventana_cerrada')
     expect(await mensajesDe(conversacionId)).toHaveLength(antes)
     expect(await envios()).toHaveLength(0)

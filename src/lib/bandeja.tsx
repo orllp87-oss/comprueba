@@ -2,10 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Outlet } from 'react-router'
 import { config } from '../config'
 import { useAuth } from './auth'
-import { leerAjustesIA, leerConversacion, listarAgentes, listarConversaciones } from './crm'
+import { leerAjustesIA, leerConversacion, listarAgentes, listarConversaciones, listarEtiquetas } from './crm'
 import { useNegocio } from './negocio'
 import { supabase } from './supabase'
-import type { Agente, Conversacion } from './tipos'
+import type { Agente, Conversacion, Etiqueta } from './tipos'
 
 /**
  * Estado de la bandeja, compartido por toda la app mientras hay sesión:
@@ -26,6 +26,10 @@ type EstadoBandeja = {
   /** Actualiza una conversación en la lista sin esperar al aviso en vivo. */
   actualizar: (id: number) => Promise<Conversacion | null>
   agentes: Agente[]
+  /** Etiquetas del negocio para marcar conversaciones. */
+  etiquetas: Etiqueta[]
+  /** Vuelve a leer las etiquetas (después de crear o borrar una). */
+  recargarEtiquetas: () => void
   /** ¿El negocio tiene encendida la IA que responde sola a los clientes? */
   iaActiva: boolean
   /** Nombre de una persona del equipo por su id. */
@@ -82,6 +86,7 @@ export function ProveedorBandeja({ children }: { children?: ReactNode }) {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [agentes, setAgentes] = useState<Agente[]>([])
+  const [etiquetas, setEtiquetas] = useState<Etiqueta[]>([])
   const [iaActiva, setIaActiva] = useState(false)
   const [sonido, setSonido] = useState(() => localStorage.getItem(CLAVE_SONIDO) === 'si')
   const sonidoRef = useRef(sonido)
@@ -107,6 +112,11 @@ export function ProveedorBandeja({ children }: { children?: ReactNode }) {
     }
   }, [negocio.id, usaBandeja])
 
+  const recargarEtiquetas = useCallback(() => {
+    if (!usaBandeja) return
+    listarEtiquetas(negocio.id).then(setEtiquetas).catch(() => setEtiquetas([]))
+  }, [negocio.id, usaBandeja])
+
   /** Lee una conversación y la pone al día en la lista (o la quita si ya no se puede ver). */
   const actualizar = useCallback(async (id: number) => {
     const fila = await leerConversacion(id).catch(() => undefined)
@@ -125,6 +135,7 @@ export function ProveedorBandeja({ children }: { children?: ReactNode }) {
     if (!usaBandeja) return
 
     listarAgentes(negocio.id).then(setAgentes).catch(() => setAgentes([]))
+    recargarEtiquetas()
 
     // Cambios en vivo: cada persona recibe solo las conversaciones que puede ver (RLS)
     const canal = supabase
@@ -163,7 +174,7 @@ export function ProveedorBandeja({ children }: { children?: ReactNode }) {
       document.removeEventListener('visibilitychange', alVolver)
       window.removeEventListener('online', recargar)
     }
-  }, [negocio.id, usaBandeja, recargar, actualizar, usuario?.id])
+  }, [negocio.id, usaBandeja, recargar, actualizar, recargarEtiquetas, usuario?.id])
 
   const sinLeer = useMemo(
     () =>
@@ -189,6 +200,8 @@ export function ProveedorBandeja({ children }: { children?: ReactNode }) {
       recargar,
       actualizar,
       agentes,
+      etiquetas,
+      recargarEtiquetas,
       iaActiva,
       nombreAgente: (id) => (id ? agentes.find((a) => a.usuario_id === id)?.nombre ?? 'Alguien del equipo' : config.textos.bandeja.sinAsignar),
       sinLeer,
@@ -199,7 +212,7 @@ export function ProveedorBandeja({ children }: { children?: ReactNode }) {
         if (activo) sonar() // así se escucha cómo suena (y el navegador lo deja sonar después)
       },
     }),
-    [conversaciones, cargando, error, recargar, actualizar, agentes, iaActiva, sinLeer, sonido],
+    [conversaciones, cargando, error, recargar, actualizar, agentes, etiquetas, recargarEtiquetas, iaActiva, sinLeer, sonido],
   )
 
   return <Contexto.Provider value={valor}>{children ?? <Outlet />}</Contexto.Provider>

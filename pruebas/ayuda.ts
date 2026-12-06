@@ -174,6 +174,12 @@ export const zernioFalso = {
   /** Hace que la "IA falsa" responda con error (o vuelva a funcionar). */
   iaFalla: (falla: boolean) =>
     fetch(`${CONTROL}/ia-falla`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ falla }) }),
+  /** Texto con el que responde la "IA falsa" (null = el de siempre). */
+  iaRespuesta: (texto: string | null) =>
+    fetch(`${CONTROL}/ia-respuesta`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto }) }),
+  /** Plantillas de WhatsApp que devuelve el Zernio falso. */
+  plantillas: (plantillas: unknown[]) =>
+    fetch(`${CONTROL}/plantillas`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plantillas }) }),
 }
 
 /** Espera hasta que `condicion` devuelva algo (para lo que pasa en segundo plano). */

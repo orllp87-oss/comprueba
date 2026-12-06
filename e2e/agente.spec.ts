@@ -26,7 +26,7 @@ test('una conversación nueva sin asignar le aparece en vivo y, al responderla, 
   await lista.getByRole('link', { name: new RegExp(mensaje) }).click()
   await expect(page).toHaveURL(new RegExp(`/conversaciones/${id}$`))
   await page.getByLabel(chat.escribir).fill('Hola, soy Andrés. ¿En qué te ayudo?')
-  await page.getByRole('button', { name: chat.enviar }).click()
+  await page.getByRole('button', { name: chat.enviar, exact: true }).click()
   await expect(page.locator('[data-direccion="saliente"]')).toContainText('Andrés Agente')
 
   const agente = await como('agente')

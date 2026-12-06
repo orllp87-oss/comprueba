@@ -7,6 +7,8 @@
  *
  *  Acciones (POST con { accion, ... }):
  *    enviar      { conversacion_id, texto, clave }  -> envía un mensaje nuevo
+ *                + adjunto { tipo, ruta, mime, nombre }   -> con un archivo (foto, documento, audio, video)
+ *                + plantilla_id, variables               -> una plantilla de WhatsApp (sirve pasadas las 24 horas)
  *    reintentar  { mensaje_id }                     -> reintenta uno que falló
  *    leida       { conversacion_id }                -> marca la conversación como leída
  *
@@ -64,6 +66,10 @@ export default {
         p_conversacion: Number(cuerpo.conversacion_id),
         p_texto: typeof cuerpo.texto === 'string' ? cuerpo.texto : '',
         p_clave: typeof cuerpo.clave === 'string' ? cuerpo.clave : null,
+        // Opcionales: un archivo ya subido al depósito, o una plantilla de WhatsApp con sus datos
+        p_adjunto: cuerpo.adjunto && typeof cuerpo.adjunto === 'object' ? cuerpo.adjunto : null,
+        p_plantilla: cuerpo.plantilla_id ? Number(cuerpo.plantilla_id) : null,
+        p_variables: Array.isArray(cuerpo.variables) ? cuerpo.variables.map(String) : null,
       })
     } else if (cuerpo?.accion === 'reintentar') {
       preparado = await ctx.supabase.rpc('reintentar_envio', { p_mensaje: Number(cuerpo.mensaje_id) })

@@ -34,7 +34,7 @@ test('en celular: de la lista al chat, responder, ver los detalles y volver', as
 
   // 3) Responder
   await page.getByLabel(chat.escribir).fill('Respuesta desde el celular')
-  await page.getByRole('button', { name: chat.enviar }).tap()
+  await page.getByRole('button', { name: chat.enviar, exact: true }).tap()
   const burbuja = page.locator('[data-direccion="saliente"]').filter({ hasText: 'Respuesta desde el celular' })
   await expect(burbuja).toBeVisible()
   await expect(burbuja).toHaveAttribute('data-estado', /enviado|entregado|leido/)

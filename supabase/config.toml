@@ -448,6 +448,12 @@ verify_jwt = true
 import_map = "./functions/zernio-canales/deno.json"
 entrypoint = "./functions/zernio-canales/index.ts"
 
+[functions.zernio-campanas]
+enabled = true
+verify_jwt = true
+import_map = "./functions/zernio-campanas/deno.json"
+entrypoint = "./functions/zernio-campanas/index.ts"
+
 [functions.zernio-adjunto]
 enabled = true
 verify_jwt = true

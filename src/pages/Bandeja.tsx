@@ -40,12 +40,13 @@ function ContenidoBandeja() {
   const navigate = useNavigate()
   const { usuario } = useAuth()
   const { negocio, puede, recargar: recargarNegocio } = useNegocio()
-  const { conversaciones, cargando, error, sonido, cambiarSonido } = useBandeja()
+  const { conversaciones, cargando, error, sonido, cambiarSonido, etiquetas } = useBandeja()
   const esDueno = puede('conversaciones.todas')
 
   const activaId = params.id ? Number(params.id) : null
   const [filtro, setFiltro] = useState<Filtro>(esDueno ? 'todas' : 'mias')
   const [canal, setCanal] = useState('')
+  const [etiqueta, setEtiqueta] = useState('')
   const [busqueda, setBusqueda] = useState('')
   const [porTexto, setPorTexto] = useState<Set<number> | null>(null)
   const [verDetalles, setVerDetalles] = useState(false)
@@ -78,6 +79,7 @@ function ContenidoBandeja() {
       if (filtro === 'mias' && c.agente_id !== usuario?.id) return false
       if (filtro === 'sinAsignar' && c.agente_id !== null) return false
       if (canal && c.plataforma !== canal) return false
+      if (etiqueta && !c.etiquetas?.some((e) => String(e.etiqueta_id) === etiqueta)) return false
       if (!texto) return true
       return (
         (c.contacto?.nombre ?? '').toLowerCase().includes(texto) ||
@@ -85,7 +87,7 @@ function ContenidoBandeja() {
         Boolean(porTexto?.has(c.id))
       )
     })
-  }, [conversaciones, filtro, canal, busqueda, porTexto, usuario?.id])
+  }, [conversaciones, filtro, canal, etiqueta, busqueda, porTexto, usuario?.id])
 
   const enLista = activaId ? conversaciones.find((c) => c.id === activaId) : undefined
 
@@ -198,6 +200,15 @@ function ContenidoBandeja() {
                 ...Object.entries(config.textos.canalesNombres).map(([valor, texto]) => ({ valor, texto })),
               ]}
             />
+            {etiquetas.length > 0 && (
+              <Selector
+                aria-label="Filtrar por etiqueta"
+                tamano="chico"
+                value={etiqueta}
+                onChange={(e) => setEtiqueta(e.target.value)}
+                opciones={[{ valor: '', texto: textos.todasLasEtiquetas }, ...etiquetas.map((e) => ({ valor: String(e.id), texto: e.nombre }))]}
+              />
+            )}
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">

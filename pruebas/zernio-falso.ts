@@ -46,8 +46,12 @@ type Estado = {
   /** Respuestas ya dadas por cada Idempotency-Key */
   idempotencia: Record<string, { estado: number; cuerpo: unknown }>
   registro: { metodo: string; ruta: string; consulta: Record<string, string>; cuerpo: unknown; idempotencia: string | null }[]
-  /** "IA falsa": lo que le pidieron y si debe fallar */
-  ia: { pedidos: { system: string; pedido: string }[]; falla: boolean }
+  /** "IA falsa": lo que le pidieron, si debe fallar y un texto fijo para responder */
+  ia: { pedidos: { system: string; pedido: string }[]; falla: boolean; respuesta: string | null }
+  /** Plantillas de WhatsApp que devuelve GET /whatsapp/templates */
+  plantillas: unknown[]
+  /** Envíos masivos creados con POST /broadcasts */
+  campanas: { id: string; status: string; phones: string[]; cuerpo: unknown }[]
 }
 
 /** Texto con el que responde la "IA falsa". */
@@ -55,7 +59,8 @@ export const RESPUESTA_IA = 'Respuesta de la IA de prueba'
 
 const vacio = (): Estado => ({
   cuentas: [], conversaciones: [], mensajes: [], forzadas: [], cuentasConFalla: [], idempotencia: {}, registro: [],
-  ia: { pedidos: [], falla: false },
+  ia: { pedidos: [], falla: false, respuesta: null },
+  plantillas: [], campanas: [],
 })
 
 let estado = vacio()
@@ -103,6 +108,14 @@ async function atender(req: IncomingMessage, res: ServerResponse) {
     estado.ia.falla = Boolean(cuerpo?.falla)
     return responder(res, 200, { ok: true })
   }
+  if (ruta === '/__control/ia-respuesta') {
+    estado.ia.respuesta = typeof cuerpo?.texto === 'string' ? cuerpo.texto : null
+    return responder(res, 200, { ok: true })
+  }
+  if (ruta === '/__control/plantillas') {
+    estado.plantillas = Array.isArray(cuerpo?.plantillas) ? cuerpo.plantillas : []
+    return responder(res, 200, { ok: true })
+  }
 
   // ---------- "IA falsa": imita POST /v1/messages de Anthropic ----------
   // Las funciones la usan en las pruebas porque pruebas/funciones.env define
@@ -116,7 +129,7 @@ async function atender(req: IncomingMessage, res: ServerResponse) {
     }
     return responder(res, 200, {
       id: 'msg_prueba', type: 'message', role: 'assistant', model: pedido?.model ?? 'prueba',
-      content: [{ type: 'text', text: RESPUESTA_IA }],
+      content: [{ type: 'text', text: estado.ia.respuesta ?? RESPUESTA_IA }],
       stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
     })
   }
@@ -165,6 +178,46 @@ async function atender(req: IncomingMessage, res: ServerResponse) {
       sync: { nextUpdatedSince: new Date().toISOString() },
       meta: { accountsQueried: estado.cuentas.length, accountsFailed: estado.cuentasConFalla.length, failedAccounts: estado.cuentasConFalla, lastUpdated: new Date().toISOString() },
     })
+  }
+
+  // ---------- Plantillas de WhatsApp ----------
+  if (metodo === 'GET' && api === '/whatsapp/templates') {
+    return responder(res, 200, { success: true, templates: estado.plantillas })
+  }
+
+  // ---------- Envíos masivos (campañas) ----------
+  if (metodo === 'POST' && api === '/broadcasts') {
+    const campana = { id: `bc-${estado.campanas.length + 1}`, status: 'draft', phones: [] as string[], cuerpo }
+    estado.campanas.push(campana)
+    return responder(res, 200, { success: true, broadcast: { id: campana.id, name: cuerpo?.name, platform: cuerpo?.platform, accountId: cuerpo?.accountId, status: 'draft' } })
+  }
+  const campana = api.match(/^\/broadcasts\/([^/]+)(\/recipients|\/send)?$/)
+  if (campana) {
+    const actual = estado.campanas.find((c) => c.id === decodeURIComponent(campana[1]))
+    if (!actual) return responder(res, 404, { error: 'Broadcast not found' })
+    if (metodo === 'POST' && campana[2] === '/recipients') {
+      actual.phones.push(...((cuerpo?.phones as string[]) ?? []))
+      return responder(res, 200, { success: true, added: cuerpo?.phones?.length ?? 0, skipped: 0 })
+    }
+    if (metodo === 'POST' && campana[2] === '/send') {
+      const forzada = estado.forzadas.shift()
+      if (forzada) {
+        if (forzada.entregarIgual) actual.status = 'sending'
+        return responder(res, forzada.estado, forzada.cuerpo ?? { error: 'Forced error', type: 'api_error', code: 'internal_error' })
+      }
+      if (actual.status !== 'draft') return responder(res, 400, { error: `Cannot send broadcast in ${actual.status} status` })
+      actual.status = 'sending'
+      return responder(res, 200, { success: true, status: 'sending', sent: actual.phones.length, failed: 0, recipientCount: actual.phones.length })
+    }
+    if (metodo === 'GET' && !campana[2]) {
+      const total = actual.phones.length
+      const enviada = actual.status !== 'draft'
+      if (enviada) actual.status = 'completed'
+      return responder(res, 200, {
+        success: true,
+        broadcast: { id: actual.id, status: actual.status, recipientCount: total, sentCount: 0, deliveredCount: enviada ? total : 0, readCount: 0, failedCount: 0 },
+      })
+    }
   }
 
   const leida = api.match(/^\/inbox\/conversations\/([^/]+)\/read$/)
