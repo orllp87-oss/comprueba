@@ -384,7 +384,7 @@ export function Chat({ conversacion, onDetalles }: Props) {
             )}
           </div>
         ) : ventana === 'cerrada' ? (
-          <Aviso tipo="info">{conversacion.plataforma === 'whatsapp' ? textos.ventanaWhatsapp : textos.ventanaMeta}</Aviso>
+          <Aviso tipo="info">{conversacion.plataforma === 'whatsapp' ? textos.ventanaWhatsapp : conversacion.plataforma === 'tiktok' ? textos.ventanaTiktok : textos.ventanaMeta}</Aviso>
         ) : (
           ventana === 'humano' && <p className="text-xs leading-relaxed text-tinta-suave">{textos.etiquetaHumana}</p>
         )}

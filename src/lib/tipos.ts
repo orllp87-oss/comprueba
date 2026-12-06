@@ -82,7 +82,8 @@ export type Notificacion = {
 // CRM omnicanal
 // ---------------------------------------------------------------
 
-export type Plataforma = 'whatsapp' | 'instagram' | 'facebook'
+/** Canales incluidos, con el identificador que usa Zernio (X es `twitter`). */
+export type Plataforma = 'whatsapp' | 'instagram' | 'facebook' | 'telegram' | 'twitter' | 'tiktok' | 'bluesky'
 
 /** Cuenta conectada en Zernio (tabla canales). Solo la ve el Dueño. */
 export type Canal = {

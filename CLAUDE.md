@@ -243,12 +243,15 @@ marca/             <- archivos originales de la marca (no se publican)
 
 ---
 
-# Esta app: Trattovia (CRM omnicanal con Zernio)
+# Esta app: Tratto (CRM omnicanal con Zernio)
 
 Lo de arriba son las reglas de app-base. Esto es lo propio de esta app (PRD: MVP v1).
 
 - **Roles:** `dueno` y `agente`. Permisos: `conversaciones.ver`, `conversaciones.todas`, `respuestas.editar`,
   `canales.ver`, `reportes.ver` (más los base). El Agente ve solo sus conversaciones y las sin asignar (RLS).
+- **Canales:** WhatsApp, Instagram, Facebook, Telegram, X (`twitter`), TikTok y Bluesky. La lista vive en tres sitios que deben coincidir:
+  `PLATAFORMAS` en `supabase/functions/_compartido/zernio.ts`, los `check` de la migración `*_mas_canales.sql` y `canalesNombres` en `src/config.ts`
+  (más su logo en `IconoCanal`). Las ventanas para responder están en `privado.exigir_ventana` y en `ventanaDeRespuesta` (`src/lib/crm.ts`).
 - **Zernio y la IA se llaman solo desde `supabase/functions`.** Antes de tocar algo de Zernio consulta
   <https://docs.zernio.com>: no inventes rutas, campos ni eventos. Lo común está en `supabase/functions/_compartido/zernio.ts`.
 - **Conversaciones y mensajes no se escriben desde el navegador.** Se usan las funciones SQL de
@@ -265,4 +268,4 @@ Lo de arriba son las reglas de app-base. Esto es lo propio de esta app (PRD: MVP
   "Detener IA" en el chat pone `conversaciones.ia_pausada` y deja la conversación con quien lo pidió. Los mensajes de la IA llevan `mensajes.es_ia`.
   En las pruebas la IA es simulada (`ANTHROPIC_BASE_URL` en `pruebas/funciones.env`).
 - **Versión 2 (no construir sin pedirlo):** plantillas de WhatsApp, campañas, comentarios,
-  otros canales, adjuntos salientes, etiquetas, unir contactos, horario de atención y asignación automática.
+  adjuntos salientes, etiquetas, unir contactos, horario de atención y asignación automática.

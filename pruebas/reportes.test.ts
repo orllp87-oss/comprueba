@@ -172,9 +172,10 @@ describe('modo demo (sin Zernio)', () => {
 
     await otro.db.rpc('activar_demo', { p_negocio: otro.negocioId })
     const { data: canales } = await otro.db.from('canales').select('plataforma, es_demo').order('plataforma')
-    expect(canales).toEqual([
-      { plataforma: 'facebook', es_demo: true }, { plataforma: 'instagram', es_demo: true }, { plataforma: 'whatsapp', es_demo: true },
-    ])
+    // Un canal de demostración por cada red incluida
+    expect(canales).toEqual(
+      ['bluesky', 'facebook', 'instagram', 'telegram', 'tiktok', 'twitter', 'whatsapp'].map((plataforma) => ({ plataforma, es_demo: true })),
+    )
     const { data: nueva } = await otro.db.rpc('simular_mensaje_demo', { p_negocio: otro.negocioId })
     expect((await otro.db.from('conversaciones').select('id')).data).toEqual([{ id: nueva }])
   })

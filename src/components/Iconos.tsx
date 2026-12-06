@@ -9,7 +9,7 @@ import {
   Bell, ChartColumn, Check, ChevronDown, ChevronLeft, Copy, Download, Flag, Funnel, Inbox, Info, LayoutGrid, LogOut, Menu, Paperclip, Plus, Radio, Search, Send, SlidersHorizontal, Sparkles, Store, User, Users, Volume2, VolumeX, X, Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { siFacebook, siInstagram, siWhatsapp } from 'simple-icons'
+import { siBluesky, siFacebook, siInstagram, siTelegram, siTiktok, siWhatsapp, siX } from 'simple-icons'
 
 type Props = { className?: string }
 
@@ -62,10 +62,14 @@ const LOGOS: Record<string, { nombre: string; trazo: string; color: string }> = 
   whatsapp: { nombre: siWhatsapp.title, trazo: siWhatsapp.path, color: `#${siWhatsapp.hex}` },
   instagram: { nombre: siInstagram.title, trazo: siInstagram.path, color: `#${siInstagram.hex}` },
   facebook: { nombre: siFacebook.title, trazo: siFacebook.path, color: `#${siFacebook.hex}` },
+  telegram: { nombre: siTelegram.title, trazo: siTelegram.path, color: `#${siTelegram.hex}` },
+  twitter: { nombre: siX.title, trazo: siX.path, color: `#${siX.hex}` },
+  tiktok: { nombre: siTiktok.title, trazo: siTiktok.path, color: `#${siTiktok.hex}` },
+  bluesky: { nombre: siBluesky.title, trazo: siBluesky.path, color: `#${siBluesky.hex}` },
 }
 
 /**
- * Logo del canal (WhatsApp, Instagram o Facebook) en un círculo neutro.
+ * Logo del canal (WhatsApp, Instagram, Facebook, Telegram, X, TikTok o Bluesky) en un círculo neutro.
  * Es la única excepción a "solo colores del tema": cada logo va con el color
  * de su red para reconocer el canal de un vistazo.
  */

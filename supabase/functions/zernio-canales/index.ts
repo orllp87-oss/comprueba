@@ -70,9 +70,35 @@ export default {
           if (!ZERNIO_LLAVE) return sinLlave()
           const plataforma = String(cuerpo.plataforma ?? '')
           if (!PLATAFORMAS.includes(plataforma)) {
-            return Response.json({ error: 'Elige WhatsApp, Instagram o Facebook.' }, { status: 400 })
+            return Response.json({ error: 'Ese canal no está disponible.' }, { status: 400 })
+          }
+          // Bluesky no tiene página de conexión: se conecta en el panel de Zernio con una
+          // "contraseña de aplicación" (así esa contraseña nunca pasa por este CRM).
+          if (plataforma === 'bluesky') {
+            return Response.json(
+              { error: 'Bluesky se conecta desde el panel de Zernio, con una contraseña de aplicación de Bluesky. Conéctalo ahí, en el perfil de tu negocio, y luego pulsa Actualizar.', codigo: 'desde_zernio' },
+              { status: 400 },
+            )
           }
           const perfil = await asegurarPerfil(admin, negocioId)
+
+          // Telegram se conecta con un bot: Zernio entrega un código que se envía al bot.
+          // GET /v1/connect/telegram?profileId=  ->  { code, expiresIn, botUsername, instructions[] }
+          if (plataforma === 'telegram') {
+            const t = await zernio('GET', '/connect/telegram', { consulta: { profileId: perfil }, esperarLimite: true })
+            if (t.estado !== 200 || typeof t.cuerpo?.code !== 'string') {
+              return Response.json({ error: motivoDeError(t) }, { status: 502 })
+            }
+            return Response.json({
+              ok: true,
+              telegram: {
+                codigo: t.cuerpo.code,
+                bot: typeof t.cuerpo.botUsername === 'string' ? t.cuerpo.botUsername : null,
+                minutos: Math.round((Number(t.cuerpo.expiresIn) || 900) / 60),
+                instrucciones: Array.isArray(t.cuerpo.instructions) ? t.cuerpo.instructions.filter((i: unknown) => typeof i === 'string') : [],
+              },
+            })
+          }
           // Al terminar, Zernio devuelve a la persona a la pantalla Canales de esta app
           const origen = req.headers.get('origin')
           const r = await zernio('GET', `/connect/${plataforma}`, {
@@ -83,6 +109,20 @@ export default {
             return Response.json({ error: motivoDeError(r) }, { status: 502 })
           }
           return Response.json({ ok: true, url: r.cuerpo.authUrl })
+        }
+
+        // ---------- Telegram: ¿ya llegó el código al bot? ----------
+        case 'telegram_revisar': {
+          if (!ZERNIO_LLAVE) return sinLlave()
+          // PATCH /v1/connect/telegram?code=  ->  { status: 'pending' | 'connected' | 'expired' }
+          const t = await zernio('PATCH', '/connect/telegram', { consulta: { code: String(cuerpo.codigo ?? '') }, esperarLimite: true })
+          if (t.estado !== 200) return Response.json({ error: motivoDeError(t) }, { status: 502 })
+          const estado = String(t.cuerpo?.status ?? 'pending')
+          if (estado === 'connected') {
+            const perfil = await asegurarPerfil(admin, negocioId)
+            await sincronizarCuentas(admin, negocioId, perfil)
+          }
+          return Response.json({ ok: true, estado })
         }
 
         default:

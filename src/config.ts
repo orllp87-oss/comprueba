@@ -98,7 +98,7 @@ export const config = {
       enlaceRegistro: 'Regístrate gratis',
       // Panel morado que aparece al lado del formulario
       panelTitulo: '¿Eres nuevo?',
-      panelTexto: 'Crea tu cuenta en segundos y atiende WhatsApp, Instagram y Facebook desde un solo lugar.',
+      panelTexto: 'Crea tu cuenta en segundos y atiende WhatsApp, Instagram, Facebook y más canales desde un solo lugar.',
       panelBoton: 'Crear cuenta',
     },
     registro: {
@@ -119,7 +119,10 @@ export const config = {
     // -------------------------------------------------------
     // Nombres de los canales y de las etapas del embudo
     // -------------------------------------------------------
-    canalesNombres: { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook' } as Record<string, string>,
+    canalesNombres: {
+      whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook',
+      telegram: 'Telegram', twitter: 'X', tiktok: 'TikTok', bluesky: 'Bluesky',
+    } as Record<string, string>,
     etapas: {
       nueva: 'Nueva',
       contactado: 'Contactado',
@@ -136,7 +139,7 @@ export const config = {
     } as Record<string, string>,
     bandeja: {
       titulo: 'Bandeja',
-      descripcion: 'Todos los mensajes de WhatsApp, Instagram y Facebook en un solo lugar.',
+      descripcion: 'WhatsApp, Instagram, Facebook, Telegram, X, TikTok y Bluesky en un solo lugar.',
       filtros: { mias: 'Mías', sinAsignar: 'Sin asignar', todas: 'Todas', cerradas: 'Cerradas' },
       todosLosCanales: 'Todos los canales',
       buscar: 'Buscar por nombre o texto',
@@ -172,6 +175,7 @@ export const config = {
       // Texto exacto del PRD para la ventana de 24 horas de WhatsApp
       ventanaWhatsapp: 'Pasaron más de 24 horas. WhatsApp solo permite plantillas aprobadas (disponible en la versión 2).',
       ventanaMeta: 'Pasaron más de 7 días desde el último mensaje del cliente. La plataforma ya no permite responderle hasta que vuelva a escribir.',
+      ventanaTiktok: 'Pasaron más de 48 horas. TikTok solo permite responder dentro de las 48 horas siguientes al último mensaje del cliente.',
       etiquetaHumana: 'Pasaron más de 24 horas: la respuesta se enviará como mensaje de un agente humano, que la plataforma permite hasta 7 días después del último mensaje del cliente.',
       cerrada: 'Esta conversación está cerrada. Si el cliente vuelve a escribir, se reabre sola.',
       sinConexion: 'Sin conexión a internet. Lo que escribiste no se pierde: podrás enviarlo cuando vuelva la conexión.',
@@ -206,7 +210,7 @@ export const config = {
       descripcion: 'Las personas que te han escrito. Se crean solas con la primera conversación.',
       buscar: 'Buscar por nombre, teléfono o correo',
       vacio: 'Todavía no hay contactos',
-      vacioTexto: 'Cada persona que te escriba por WhatsApp, Instagram o Facebook aparecerá aquí.',
+      vacioTexto: 'Cada persona que te escriba por cualquiera de tus canales aparecerá aquí.',
       sinResultados: 'Ningún contacto coincide con tu búsqueda.',
       tituloDatos: 'Datos',
       tituloCanales: 'Canales',
@@ -252,11 +256,20 @@ export const config = {
     },
     canales: {
       titulo: 'Canales',
-      descripcion: 'Las cuentas de WhatsApp, Instagram y Facebook que conectaste en Zernio.',
+      descripcion: 'Las cuentas de tus redes que conectaste en Zernio.',
       tituloCuentas: 'Cuentas conectadas',
       descripcionCuentas: 'Conecta una cuenta nueva o actualiza la lista después de cambiar algo en Zernio.',
       actualizar: 'Actualizar',
       conectar: 'Conectar',
+      // Telegram se conecta con un bot y un código
+      telegramTitulo: 'Conectar Telegram',
+      telegramTexto: 'Telegram funciona con un bot. Envíale este código al bot desde el chat o canal que quieres atender:',
+      telegramBot: 'Bot de Zernio:',
+      telegramVence: 'El código vence en',
+      telegramRevisar: 'Ya envié el código',
+      telegramPendiente: 'Todavía no llega el código. Envíalo al bot y vuelve a pulsar el botón.',
+      telegramVencido: 'El código venció. Cierra esta ventana y vuelve a pulsar Conectar Telegram.',
+      telegramListo: 'Telegram conectado. Ya puedes recibir mensajes de ese canal.',
       conectado: 'Conectada',
       desconectado: 'Desconectada',
       demo: 'Demo',
@@ -315,7 +328,7 @@ export const config = {
         {
           clave: 'canal_conectado',
           titulo: 'Conecta tu primer canal',
-          ayuda: 'WhatsApp, Instagram o Facebook, desde la pantalla Canales.',
+          ayuda: 'WhatsApp, Instagram, Facebook u otra red, desde la pantalla Canales.',
           ruta: '/canales',
           boton: 'Ir a Canales',
         },
@@ -351,7 +364,7 @@ export const config = {
     },
     asistente: {
       titulo: 'Asistente IA',
-      descripcion: 'La IA responde sola a tus clientes por WhatsApp, Instagram y Facebook. Tu equipo puede detenerla en cualquier conversación.',
+      descripcion: 'La IA responde sola a tus clientes en todos tus canales. Tu equipo puede detenerla en cualquier conversación.',
       tituloEstado: 'Respuestas automáticas',
       encendida: 'Encendida. La IA responde cada mensaje nuevo de tus clientes.',
       apagada: 'Apagada. Solo responde tu equipo.',
@@ -381,7 +394,7 @@ export const config = {
     // Paso a paso para conectar Zernio (pantalla Configuración, solo el Dueño)
     guiaZernio: {
       titulo: 'Conectar con Zernio, paso a paso',
-      descripcion: 'Zernio es el servicio que conecta tu WhatsApp, Instagram y Facebook con este CRM. Sigue los pasos en orden; cada uno se marca solo cuando queda listo.',
+      descripcion: 'Zernio es el servicio que conecta tus redes (WhatsApp, Instagram, Facebook, Telegram, X, TikTok y Bluesky) con este CRM. Sigue los pasos en orden; cada uno se marca solo cuando queda listo.',
       avisoLocal: 'Estás usando la app en tu computador (Supabase local). Zernio no puede enviarle mensajes a una dirección local: para la prueba real necesitas tu proyecto de Supabase en la nube (README, Paso 1).',
       listo: 'listo',
       copiar: 'Copiar',
@@ -428,7 +441,7 @@ export const config = {
         },
         prueba: {
           titulo: 'Haz la prueba real',
-          texto: 'Desde tu celular escríbele al WhatsApp, Instagram o Facebook que conectaste. El mensaje debe aparecer en la Bandeja en segundos. Respóndelo desde el CRM y revisa que te llegue al celular.',
+          texto: 'Desde tu celular escríbele al canal que conectaste. El mensaje debe aparecer en la Bandeja en segundos. Respóndelo desde el CRM y revisa que te llegue al celular.',
         },
       },
     },

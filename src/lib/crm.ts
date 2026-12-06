@@ -371,12 +371,25 @@ export const estadoZernio = (negocioId: string) =>
 export const sincronizarCanales = (negocioId: string) =>
   funcion<{ ok: boolean }>('zernio-canales', { accion: 'sincronizar', negocio_id: negocioId }, 'No se pudieron traer las cuentas de Zernio.')
 
-/** Enlace oficial de Zernio para conectar una cuenta nueva. */
-export async function enlaceParaConectar(negocioId: string, plataforma: string): Promise<string> {
-  const { url } = await funcion<{ url: string }>(
+/** Datos para conectar Telegram: un código que se envía al bot de Zernio. */
+export type CodigoTelegram = { codigo: string; bot: string | null; minutos: number; instrucciones: string[] }
+
+/**
+ * Empieza a conectar una cuenta nueva. Devuelve el enlace oficial de Zernio
+ * (`url`) o, para Telegram, el código que hay que enviarle al bot (`telegram`).
+ */
+export function iniciarConexion(negocioId: string, plataforma: string) {
+  return funcion<{ url?: string; telegram?: CodigoTelegram }>(
     'zernio-canales', { accion: 'conectar', negocio_id: negocioId, plataforma }, 'No se pudo obtener el enlace de Zernio.',
   )
-  return url
+}
+
+/** Telegram: ¿ya llegó el código al bot? Devuelve 'pending', 'connected' o 'expired'. */
+export async function revisarTelegram(negocioId: string, codigo: string): Promise<string> {
+  const { estado } = await funcion<{ estado: string }>(
+    'zernio-canales', { accion: 'telegram_revisar', negocio_id: negocioId, codigo }, 'No se pudo comprobar la conexión de Telegram.',
+  )
+  return estado
 }
 
 export async function activarDemo(negocioId: string) {
@@ -446,11 +459,17 @@ const HORA = 60 * 60 * 1000
  *  - WhatsApp: solo dentro de las 24 horas desde su último mensaje.
  *  - Instagram y Facebook: hasta 7 días (pasadas 24 horas, la respuesta sale
  *    con la etiqueta de "agente humano" que documenta Zernio).
+ *  - TikTok: solo dentro de las 48 horas.
+ *  - Telegram, X y Bluesky: siempre.
  * La base de datos vuelve a revisarlo al enviar.
  */
 export function ventanaDeRespuesta(c: Pick<Conversacion, 'plataforma' | 'ultimo_entrante_en'>, ahora = Date.now()): 'abierta' | 'humano' | 'cerrada' {
   const pasado = c.ultimo_entrante_en ? ahora - new Date(c.ultimo_entrante_en).getTime() : Infinity
   if (c.plataforma === 'whatsapp') return pasado <= 24 * HORA ? 'abierta' : 'cerrada'
+  // TikTok: solo se puede responder dentro de las 48 horas
+  if (c.plataforma === 'tiktok') return pasado <= 48 * HORA ? 'abierta' : 'cerrada'
+  // Telegram, X y Bluesky no tienen ventana de tiempo
+  if (c.plataforma !== 'instagram' && c.plataforma !== 'facebook') return 'abierta'
   if (pasado <= 24 * HORA) return 'abierta'
   return pasado <= 7 * 24 * HORA ? 'humano' : 'cerrada'
 }

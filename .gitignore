@@ -165,3 +165,6 @@ vite.config.ts.timestamp-*
 /blob-report/
 /e2e/.sesiones/
 /e2e/capturas/
+
+# Video de presentación (proyecto de HyperFrames, no forma parte de la app)
+video/

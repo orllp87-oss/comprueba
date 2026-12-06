@@ -146,6 +146,13 @@ async function atender(req: IncomingMessage, res: ServerResponse) {
       hasAnalyticsAccess: false,
     })
   }
+  // Telegram se conecta con un código que se envía al bot (no con una página)
+  if (api === '/connect/telegram' && metodo === 'GET') {
+    return responder(res, 200, { code: 'ZRN-123456', expiresIn: 900, botUsername: 'ZernioBot', instructions: ['Agrega el bot a tu chat', 'Envíale el código'] })
+  }
+  if (api === '/connect/telegram' && metodo === 'PATCH') {
+    return responder(res, 200, { status: consulta.code === 'ZRN-123456' ? 'connected' : 'expired' })
+  }
   const conectar = api.match(/^\/connect\/([a-z]+)$/)
   if (metodo === 'GET' && conectar) {
     return responder(res, 200, { authUrl: `https://zernio.example/oauth/${conectar[1]}?profileId=${consulta.profileId}&redirect=${encodeURIComponent(consulta.redirect_url ?? '')}` })

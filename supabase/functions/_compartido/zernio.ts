@@ -29,8 +29,12 @@ export const ZERNIO_URL = (Deno.env.get('ZERNIO_API_URL') || 'https://zernio.com
 /** Llave de la API (vacía si todavía no se configuró). */
 export const ZERNIO_LLAVE = Deno.env.get('ZERNIO_API_KEY') || ''
 
-/** Plataformas incluidas en esta versión. */
-export const PLATAFORMAS = ['whatsapp', 'instagram', 'facebook']
+/**
+ * Canales incluidos, con el identificador que usa Zernio (X es `twitter`).
+ * Para agregar otro: revisa en docs.zernio.com que su bandeja lo soporte y agrégalo
+ * aquí, en la migración de canales y en src/config.ts (canalesNombres).
+ */
+export const PLATAFORMAS = ['whatsapp', 'instagram', 'facebook', 'telegram', 'twitter', 'tiktok', 'bluesky']
 
 /** Cliente de Supabase con la llave de servicio (solo lo que usamos aquí). */
 export type Admin = {

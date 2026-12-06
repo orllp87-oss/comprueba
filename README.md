@@ -174,7 +174,11 @@ Cada evento se verifica con su firma: si alguien envía un aviso falso, el CRM r
 
 ## Paso 5 · Conectar tus canales
 
-En **Canales** pulsa **Conectar WhatsApp**, **Conectar Instagram** o **Conectar Facebook**. Se abre la página oficial de Zernio; sigue los pasos y al terminar vuelves al CRM con la cuenta en la lista.
+En **Canales** pulsa **Conectar WhatsApp**, **Conectar Instagram**, **Conectar Facebook**, **Conectar X** o **Conectar TikTok**. Se abre la página oficial de Zernio; sigue los pasos y al terminar vuelves al CRM con la cuenta en la lista.
+
+- **Telegram** funciona con un bot: al pulsar **Conectar Telegram** el CRM muestra un código. Envíaselo al bot de Zernio desde el chat o canal que quieres atender y pulsa **"Ya envié el código"**.
+- **Bluesky** se conecta desde el panel de Zernio con una "contraseña de aplicación" de Bluesky (así esa contraseña nunca pasa por el CRM). Después pulsa **Actualizar** en Canales.
+- Conectar **X** exige tener un método de pago en Zernio.
 
 - También puedes conectarlas desde el panel de Zernio. En ese caso usa el perfil que el CRM creó para tu negocio (lleva el nombre de tu negocio) y luego pulsa **Actualizar** en Canales.
 - Escríbete desde tu celular a ese canal: el mensaje aparece en la **Bandeja** en segundos. Respóndelo desde el CRM.
@@ -230,6 +234,8 @@ Los permisos se aplican en la pantalla **y** en la base de datos (RLS): un agent
 
 - **WhatsApp:** solo se puede escribir texto libre dentro de las **24 horas** siguientes al último mensaje del cliente. Pasado ese tiempo la caja de texto se desactiva y lo explica (las plantillas llegan en la versión 2).
 - **Instagram y Facebook:** se puede responder hasta **7 días** después del último mensaje del cliente. Pasadas las primeras 24 horas el CRM envía la respuesta como mensaje de un agente humano, como indica la documentación de Zernio.
+- **Telegram, X y Bluesky:** no tienen ventana de tiempo; se puede responder cuando sea. Los mensajes de X y Bluesky pueden tardar unos minutos en llegar, porque Zernio los consulta cada cierto tiempo.
+- **TikTok:** solo se puede responder (el negocio no inicia la conversación), dentro de las **48 horas** siguientes al último mensaje del cliente y hasta **10 respuestas** por cada mensaje suyo. Requiere una cuenta Business con la mensajería aprobada por TikTok.
 - Si la plataforma rechaza un mensaje, el agente ve el motivo y puede reintentar.
 
 ### Nunca se envía dos veces

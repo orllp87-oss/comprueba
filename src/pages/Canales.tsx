@@ -5,11 +5,13 @@ import { Boton } from '../components/Boton'
 import { EncabezadoPagina } from '../components/EncabezadoPagina'
 import { Esqueleto } from '../components/EstadoVacio'
 import { IconoCanal, IconoCopiar } from '../components/Iconos'
+import { Modal } from '../components/Modal'
 import { RequierePermiso } from '../components/Rutas'
 import { Tarjeta } from '../components/Tarjeta'
 import { config } from '../config'
 import {
-  activarDemo, borrarDemo, enlaceParaConectar, estadoZernio, listarCanales, simularMensajeDemo, sincronizarCanales,
+  activarDemo, borrarDemo, estadoZernio, iniciarConexion, listarCanales, revisarTelegram, simularMensajeDemo, sincronizarCanales,
+  type CodigoTelegram,
 } from '../lib/crm'
 import { formatearFecha, formatearHora } from '../lib/formato'
 import { useNegocio } from '../lib/negocio'
@@ -42,6 +44,9 @@ function ContenidoCanales() {
   const [aviso, setAviso] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null)
   const [copiado, setCopiado] = useState(false)
   const [conversacionDemo, setConversacionDemo] = useState<number | null>(null)
+  /** Código para conectar Telegram (mientras la ventana está abierta). */
+  const [telegram, setTelegram] = useState<CodigoTelegram | null>(null)
+  const [avisoTelegram, setAvisoTelegram] = useState('')
 
   const cargarCanales = useCallback(() => listarCanales(negocio.id).then(setCanales).catch(() => setCanales([])), [negocio.id])
   const cargarEstado = useCallback(
@@ -94,9 +99,36 @@ function ContenidoCanales() {
 
   async function conectar(plataforma: string) {
     await hacer(`conectar-${plataforma}`, async () => {
-      // Flujo oficial de Zernio: se abre su página y al terminar vuelve a esta pantalla
-      window.location.assign(await enlaceParaConectar(negocio.id, plataforma))
+      const inicio = await iniciarConexion(negocio.id, plataforma)
+      // Telegram: se muestra el código que hay que enviarle al bot
+      if (inicio.telegram) {
+        setAvisoTelegram('')
+        return setTelegram(inicio.telegram)
+      }
+      // Los demás: flujo oficial de Zernio. Se abre su página y al terminar vuelve a esta pantalla
+      if (inicio.url) window.location.assign(inicio.url)
     })
+  }
+
+  /** Telegram: pregunta a Zernio si el bot ya recibió el código. */
+  async function comprobarTelegram() {
+    if (!telegram) return
+    setOcupado('telegram')
+    setAvisoTelegram('')
+    try {
+      const estado = await revisarTelegram(negocio.id, telegram.codigo)
+      if (estado === 'connected') {
+        setTelegram(null)
+        await Promise.all([cargarCanales(), cargarEstado()])
+        setAviso({ tipo: 'exito', texto: textos.telegramListo })
+      } else {
+        setAvisoTelegram(estado === 'expired' ? textos.telegramVencido : textos.telegramPendiente)
+      }
+    } catch (err) {
+      setAvisoTelegram((err as Error).message)
+    } finally {
+      setOcupado('')
+    }
   }
 
   async function copiar(texto: string) {
@@ -291,6 +323,32 @@ function ContenidoCanales() {
           </div>
         </Tarjeta>
       </div>
+
+      {/* Telegram: código que se envía al bot de Zernio */}
+      {telegram && (
+        <Modal titulo={textos.telegramTitulo} descripcion={textos.telegramTexto} onCerrar={() => setTelegram(null)}>
+          <div className="space-y-5">
+            <p className="cifras rounded-control bg-lienzo px-5 py-4 text-center text-[28px] font-semibold tracking-wide select-all" data-codigo-telegram>
+              {telegram.codigo}
+            </p>
+            {telegram.bot && (
+              <p className="text-[15px] text-tinta-suave">
+                {textos.telegramBot} <span className="font-medium text-tinta">@{telegram.bot.replace(/^@/, '')}</span>
+              </p>
+            )}
+            {telegram.instrucciones.length > 0 && (
+              <ol className="list-decimal space-y-1.5 pl-5 text-[15px] leading-relaxed text-tinta-suave">
+                {telegram.instrucciones.map((paso) => (
+                  <li key={paso}>{paso}</li>
+                ))}
+              </ol>
+            )}
+            <p className="text-xs text-tinta-suave">{textos.telegramVence} {telegram.minutos} minutos.</p>
+            {avisoTelegram && <Aviso tipo="info">{avisoTelegram}</Aviso>}
+            <Boton onClick={comprobarTelegram} cargando={ocupado === 'telegram'}>{textos.telegramRevisar}</Boton>
+          </div>
+        </Modal>
+      )}
     </>
   )
 }
