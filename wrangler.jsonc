@@ -1,0 +1,11 @@
+// Publicación en Cloudflare (Workers con archivos estáticos).
+// Publicar:  npm run build  y luego  npx wrangler deploy
+{
+  "name": "comprueba",
+  "compatibility_date": "2026-12-03",
+  "assets": {
+    "directory": "./dist",
+    // La app es de una sola página: cualquier ruta (ej. /bandeja) carga index.html
+    "not_found_handling": "single-page-application"
+  }
+}
