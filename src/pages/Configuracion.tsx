@@ -3,6 +3,7 @@ import { Aviso } from '../components/Aviso'
 import { Boton } from '../components/Boton'
 import { Campo } from '../components/Campo'
 import { EncabezadoPagina } from '../components/EncabezadoPagina'
+import { GuiaIA } from '../components/GuiaIA'
 import { GuiaZernio } from '../components/GuiaZernio'
 import { Tarjeta } from '../components/Tarjeta'
 import { config } from '../config'
@@ -36,6 +37,8 @@ export function Configuracion() {
         <DatosNegocio />
         {/* Paso a paso para conectar Zernio: solo quien administra los canales (el Dueño) */}
         {puede('canales.ver') && <GuiaZernio />}
+        {/* Paso a paso para conectar la IA (Anthropic u OpenAI): solo el Dueño */}
+        {puede('negocio.editar') && <GuiaIA />}
       </div>
     </>
   )

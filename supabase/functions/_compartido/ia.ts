@@ -16,45 +16,73 @@ const MODELO_ANTHROPIC = 'claude-opus-5-5'
 /** Modelo de OpenAI. Se puede cambiar sin tocar el código con el secret OPENAI_MODELO. */
 const MODELO_OPENAI = Deno.env.get('OPENAI_MODELO') || 'gpt-5.5'
 
-export const FALTA_LLAVE_IA = 'Falta configurar la llave de la IA en Supabase (ANTHROPIC_API_KEY u OPENAI_API_KEY).'
+/** Modelo de OpenAI que convierte los audios a texto. Se puede cambiar con el secret OPENAI_MODELO_AUDIO. */
+const MODELO_AUDIO = Deno.env.get('OPENAI_MODELO_AUDIO') || 'whisper-1'
 
-export type FilaMensaje = { direccion: string; texto: string | null; adjuntos: { tipo?: string; emoji?: string }[] | null }
+/** Una foto del cliente lista para enviarla a la IA. */
+export type ImagenIA = { mime: string; base64: string }
+
+export const FALTA_LLAVE_IA = 'Falta configurar la llave de la IA en Supabase (ANTHROPIC_API_KEY u OPENAI_API_KEY).'
 
 /** ¿Hay alguna llave de IA configurada? */
 export function hayLlaveIA() {
   return Boolean(Deno.env.get('ANTHROPIC_API_KEY') || Deno.env.get('OPENAI_API_KEY'))
 }
 
+/** Qué IA se usará con las llaves guardadas: 'anthropic', 'openai' o null si no hay ninguna. */
+export function proveedorIA(): 'anthropic' | 'openai' | null {
+  const llaveAnthropic = Deno.env.get('ANTHROPIC_API_KEY')
+  const llaveOpenAI = Deno.env.get('OPENAI_API_KEY')
+  if (!llaveAnthropic && !llaveOpenAI) return null
+  return llaveOpenAI && (!llaveAnthropic || Deno.env.get('IA_PROVEEDOR')?.toLowerCase() === 'openai') ? 'openai' : 'anthropic'
+}
+
 /**
  * Pregunta a la IA configurada y devuelve el texto de la respuesta
  * ('' si no respondió). Lanza un error si la llamada falla.
  */
-export async function preguntarIA(instrucciones: string, pedido: string): Promise<string> {
+export async function preguntarIA(instrucciones: string, pedido: string, imagenes: ImagenIA[] = []): Promise<string> {
   const llaveAnthropic = Deno.env.get('ANTHROPIC_API_KEY')
   const llaveOpenAI = Deno.env.get('OPENAI_API_KEY')
   const preferida = Deno.env.get('IA_PROVEEDOR')?.toLowerCase()
   const usarOpenAI = llaveOpenAI && (!llaveAnthropic || preferida === 'openai')
   if (!llaveAnthropic && !llaveOpenAI) throw new Error(FALTA_LLAVE_IA)
   return usarOpenAI
-    ? await preguntarOpenAI(llaveOpenAI!, instrucciones, pedido)
-    : await preguntarAnthropic(llaveAnthropic!, instrucciones, pedido)
+    ? await preguntarOpenAI(llaveOpenAI!, instrucciones, pedido, imagenes)
+    : await preguntarAnthropic(llaveAnthropic!, instrucciones, pedido, imagenes)
 }
 
-/** Texto de un mensaje para la IA (si no tiene texto, describe el adjunto). */
-export function textoDe(m: FilaMensaje) {
-  const texto = (m.texto ?? '').trim()
-  if (texto) return texto.slice(0, 1500)
-  const adjunto = m.adjuntos?.[0]
-  if (!adjunto) return '[mensaje sin texto]'
-  if (adjunto.tipo === 'reaction') return `[reaccionó con ${adjunto.emoji ?? 'un emoji'}]`
-  const nombres: Record<string, string> = { image: 'una foto', video: 'un video', audio: 'un audio', file: 'un documento', sticker: 'un sticker' }
-  return `[envió ${nombres[adjunto.tipo ?? ''] ?? 'un adjunto'}]`
+/** ¿Se pueden transcribir audios? (necesita la llave de OpenAI: Anthropic no recibe audio) */
+export function puedeTranscribir() {
+  return Boolean(Deno.env.get('OPENAI_API_KEY'))
+}
+
+/** Extensión de archivo que OpenAI reconoce para cada tipo de audio. */
+const EXTENSION_DE_AUDIO: Record<string, string> = {
+  'audio/ogg': 'ogg', 'audio/opus': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/m4a': 'm4a',
+  'audio/x-m4a': 'm4a', 'audio/aac': 'm4a', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'video/mp4': 'mp4',
+}
+
+/**
+ * Convierte un audio a texto con OpenAI. Devuelve null si no hay llave de
+ * OpenAI o si el formato no se puede transcribir. Lanza un error si la llamada falla.
+ */
+export async function transcribirAudio(bytes: Uint8Array, mime: string): Promise<string | null> {
+  const llave = Deno.env.get('OPENAI_API_KEY')
+  const extension = EXTENSION_DE_AUDIO[mime.split(';')[0].trim().toLowerCase()]
+  if (!llave || !extension) return null
+  const cliente = new OpenAI({ apiKey: llave })
+  const resultado = await cliente.audio.transcriptions.create({
+    file: new File([bytes], `audio.${extension}`, { type: mime }),
+    model: MODELO_AUDIO,
+  })
+  return resultado.text?.trim() || null
 }
 
 // ---------------------------------------------------------------
 // Anthropic (Claude)
 // ---------------------------------------------------------------
-async function preguntarAnthropic(llave: string, instrucciones: string, pedido: string) {
+async function preguntarAnthropic(llave: string, instrucciones: string, pedido: string, imagenes: ImagenIA[]) {
   const cliente = new Anthropic({ apiKey: llave })
 
   const respuesta = await cliente.beta.messages.create({
@@ -68,7 +96,19 @@ async function preguntarAnthropic(llave: string, instrucciones: string, pedido: 
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     system: instrucciones,
-    messages: [{ role: 'user', content: pedido }],
+    messages: [
+      {
+        role: 'user',
+        // Las fotos del cliente van antes del texto, como bloques de imagen en base64
+        content: [
+          ...imagenes.map((imagen) => ({
+            type: 'image' as const,
+            source: { type: 'base64' as const, media_type: imagen.mime as 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp', data: imagen.base64 },
+          })),
+          { type: 'text' as const, text: pedido },
+        ],
+      },
+    ],
   })
 
   if (respuesta.stop_reason === 'refusal') return ''
@@ -83,14 +123,20 @@ async function preguntarAnthropic(llave: string, instrucciones: string, pedido: 
 // ---------------------------------------------------------------
 // OpenAI
 // ---------------------------------------------------------------
-async function preguntarOpenAI(llave: string, instrucciones: string, pedido: string) {
+async function preguntarOpenAI(llave: string, instrucciones: string, pedido: string, imagenes: ImagenIA[]) {
   const cliente = new OpenAI({ apiKey: llave })
 
   const respuesta = await cliente.chat.completions.create({
     model: MODELO_OPENAI,
     messages: [
       { role: 'system', content: instrucciones },
-      { role: 'user', content: pedido },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: pedido },
+          ...imagenes.map((imagen) => ({ type: 'image_url' as const, image_url: { url: `data:${imagen.mime};base64,${imagen.base64}` } })),
+        ],
+      },
     ],
   })
 

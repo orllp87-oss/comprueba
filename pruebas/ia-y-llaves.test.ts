@@ -16,6 +16,28 @@ beforeAll(async () => {
 })
 
 describe('función ia-conversacion', () => {
+  it('estado y probar: dicen si la llave está guardada y si funciona, sin devolverla nunca', async () => {
+    const estado = await funcion(agente, 'ia-conversacion', { accion: 'estado' })
+    expect(estado.estado).toBe(200)
+    expect(estado.cuerpo).toEqual({ llave_configurada: true, proveedor: 'anthropic', audios: true })
+
+    // Probar consume saldo: solo quien administra el negocio (el Dueño)
+    const dueno = await entrar(USUARIOS.dueno)
+    expect((await funcion(agente, 'ia-conversacion', { accion: 'probar', negocio_id: agente.negocioId })).estado).toBe(403)
+    const bien = await funcion(dueno, 'ia-conversacion', { accion: 'probar', negocio_id: dueno.negocioId })
+    expect(bien.cuerpo).toEqual({ ok: true, proveedor: 'anthropic' })
+
+    await zernioFalso.iaFalla(true)
+    try {
+      const mal = await funcion(dueno, 'ia-conversacion', { accion: 'probar', negocio_id: dueno.negocioId })
+      expect(mal.cuerpo.ok).toBe(false)
+      expect(mal.cuerpo.error).toMatch(/llave de la IA no es válida/)
+      expect(JSON.stringify(mal.cuerpo)).not.toContain('clave-de-ia-de-prueba')
+    } finally {
+      await zernioFalso.iaFalla(false)
+    }
+  })
+
   it('sugerir y resumir devuelven el texto de la IA; si la IA falla, responde con un aviso claro', async () => {
     const { data: propia } = await admin.from('conversaciones').select('id').eq('agente_id', agente.usuarioId).eq('estado', 'abierta').limit(1).single()
     for (const accion of ['sugerir', 'resumir']) {

@@ -208,6 +208,7 @@ export const config = {
         adjunto: 'Adjunto',
       },
       verAdjunto: 'Abrir',
+      transcripcion: 'Transcripción:',
       adjuntoNoDisponible: 'No se pudo abrir el archivo. Puede que la plataforma ya no lo ofrezca.',
     },
     panelContacto: {
@@ -410,6 +411,7 @@ export const config = {
       como: [
         'Con la IA encendida, cada mensaje nuevo de un cliente recibe una respuesta automática en segundos.',
         'En el chat, los mensajes de la IA llevan la etiqueta "IA".',
+        'La IA mira las fotos que envía el cliente y entiende sus audios: los convierte a texto y la transcripción queda a la vista en el chat.',
         'Cualquier persona del equipo puede pulsar "Detener IA" en una conversación: la IA deja de responder ahí y la conversación queda a su cargo.',
         'Para probarla sin conectar un canal, activa el modo demo en Canales y usa "Simular mensaje entrante".',
       ],
@@ -482,6 +484,44 @@ export const config = {
       descripcion: 'Administra tu perfil y los datos de tu negocio.',
     },
     // Paso a paso para conectar Zernio (pantalla Configuración, solo el Dueño)
+    guiaIA: {
+      titulo: 'Conectar la inteligencia artificial, paso a paso',
+      descripcion: 'La IA responde a tus clientes, sugiere respuestas y resume conversaciones. También mira las fotos que envían y entiende sus audios. Para funcionar necesita una llave de Anthropic (Claude) o de OpenAI (ChatGPT).',
+      avisoLocal: 'Estás usando la app en tu computador (Supabase local). Aquí la llave va en un archivo de variables que le pasas a las funciones: "npx supabase functions serve --env-file supabase/functions/.env", con una línea ANTHROPIC_API_KEY=tu-llave. Ese archivo no se sube al repositorio.',
+      faltaLlave: 'La IA todavía no está conectada: falta guardar la llave. Sigue los pasos de abajo.',
+      proveedores: { anthropic: 'Anthropic (Claude)', openai: 'OpenAI (ChatGPT)' },
+      pasos: {
+        llave: {
+          titulo: 'Crea tu llave de IA',
+          texto: 'Abre una cuenta en Anthropic o en OpenAI, carga saldo (se paga por uso, aparte de esta app) y crea una llave de API. Se muestra una sola vez: guárdala en un lugar seguro y no la compartas.',
+          enlaceAnthropic: 'Crear mi llave de Anthropic',
+          enlaceOpenAI: 'Crear mi llave de OpenAI',
+        },
+        secreto: {
+          titulo: 'Guarda la llave de la IA en Supabase y publica las funciones',
+          texto: 'La llave nunca se escribe en esta pantalla ni llega al navegador: se guarda en tu proyecto de Supabase. En la terminal, dentro de la carpeta de la app, ejecuta estos comandos con tu llave de Anthropic:',
+          openai: 'Si prefieres OpenAI, usa este en lugar del primero:',
+          ayuda: 'Si guardas las dos llaves, las respuestas las escribe Anthropic (para elegir OpenAI agrega el secreto IA_PROVEEDOR=openai). Las fotos las entiende cualquiera de las dos. Los audios los convierte a texto OpenAI: para que la IA entienda audios guarda también OPENAI_API_KEY, aunque uses Anthropic.',
+          audiosBien: 'La IA puede entender audios (hay una llave de OpenAI).',
+          audiosFalta: 'La IA todavía no entiende audios: falta la llave de OpenAI (OPENAI_API_KEY). Mientras tanto, le pide al cliente que escriba o pasa el chat a una persona.',
+          bien: 'Hay una llave guardada de',
+          falta: 'Todavía no hay ninguna llave de IA guardada (ANTHROPIC_API_KEY u OPENAI_API_KEY).',
+        },
+        prueba: {
+          titulo: 'Comprueba que funciona',
+          texto: 'Esta prueba le hace una pregunta corta a la IA. Consume una cantidad mínima de saldo.',
+          boton: 'Probar la IA',
+          bien: 'La IA respondió bien: la llave funciona.',
+        },
+        encender: {
+          titulo: 'Escribe las instrucciones y enciéndela',
+          texto: 'En Asistente IA escribe qué vende tu negocio, precios y horarios, y pulsa "Encender la IA". Los botones "Sugerir con IA" y "Resumir" del chat funcionan desde que la llave está guardada.',
+          boton: 'Ir a Asistente IA',
+          bien: 'La IA está encendida y responde a tus clientes.',
+          falta: 'La IA está apagada: solo responde tu equipo.',
+        },
+      },
+    },
     guiaZernio: {
       titulo: 'Conectar con Zernio, paso a paso',
       descripcion: 'Zernio es el servicio que conecta tus redes (WhatsApp, Instagram, Facebook, Telegram, X, TikTok y Bluesky) con este CRM. Sigue los pasos en orden; cada uno se marca solo cuando queda listo.',

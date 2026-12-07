@@ -147,6 +147,12 @@ function VistaAdjunto({ adjunto, mensajeId, indice, saliente }: { adjunto: Adjun
           {cargando ? 'Abriendo…' : `${textos.verAdjunto} ${nombre.toLowerCase()}`}
         </button>
       )}
+      {/* Audio del cliente convertido a texto por la IA */}
+      {adjunto.transcripcion && (
+        <p className="mt-1.5 text-[13px] leading-relaxed opacity-80" data-transcripcion>
+          <span className="font-medium">{textos.transcripcion}</span> {adjunto.transcripcion}
+        </p>
+      )}
       {error && <p className="mt-1 text-xs opacity-80">{textos.adjuntoNoDisponible}</p>}
     </div>
   )

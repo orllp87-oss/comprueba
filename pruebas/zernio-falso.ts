@@ -47,7 +47,9 @@ type Estado = {
   idempotencia: Record<string, { estado: number; cuerpo: unknown }>
   registro: { metodo: string; ruta: string; consulta: Record<string, string>; cuerpo: unknown; idempotencia: string | null }[]
   /** "IA falsa": lo que le pidieron, si debe fallar y un texto fijo para responder */
-  ia: { pedidos: { system: string; pedido: string }[]; falla: boolean; respuesta: string | null }
+  ia: { pedidos: { system: string; pedido: string; imagenes: number }[]; falla: boolean; respuesta: string | null }
+  /** Audios que se pidieron transcribir a la "OpenAI falsa" */
+  transcripciones: number
   /** Plantillas de WhatsApp que devuelve GET /whatsapp/templates */
   plantillas: unknown[]
   /** Envíos masivos creados con POST /broadcasts */
@@ -57,10 +59,13 @@ type Estado = {
 /** Texto con el que responde la "IA falsa". */
 export const RESPUESTA_IA = 'Respuesta de la IA de prueba'
 
+/** Texto que devuelve la "OpenAI falsa" al transcribir un audio. */
+export const TRANSCRIPCION = 'Quiero una torta para el sábado'
+
 const vacio = (): Estado => ({
   cuentas: [], conversaciones: [], mensajes: [], forzadas: [], cuentasConFalla: [], idempotencia: {}, registro: [],
   ia: { pedidos: [], falla: false, respuesta: null },
-  plantillas: [], campanas: [],
+  plantillas: [], campanas: [], transcripciones: 0,
 })
 
 let estado = vacio()
@@ -123,7 +128,16 @@ async function atender(req: IncomingMessage, res: ServerResponse) {
   if (metodo === 'POST' && ruta === '/ia/v1/messages') {
     // deno-lint-ignore no-explicit-any
     const pedido = cuerpo as any
-    estado.ia.pedidos.push({ system: String(pedido?.system ?? ''), pedido: String(pedido?.messages?.[0]?.content ?? '') })
+    // El contenido llega como bloques: las fotos (image) y el texto del pedido
+    const bloques = pedido?.messages?.[0]?.content
+    const lista = Array.isArray(bloques) ? bloques : [{ type: 'text', text: String(bloques ?? '') }]
+    estado.ia.pedidos.push({
+      system: String(pedido?.system ?? ''),
+      // deno-lint-ignore no-explicit-any
+      pedido: lista.filter((b: any) => b?.type === 'text').map((b: any) => b.text).join('\n'),
+      // deno-lint-ignore no-explicit-any
+      imagenes: lista.filter((b: any) => b?.type === 'image' && b.source?.type === 'base64' && b.source.data).length,
+    })
     if (estado.ia.falla) {
       return responder(res, 401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } })
     }
@@ -134,6 +148,12 @@ async function atender(req: IncomingMessage, res: ServerResponse) {
     })
   }
 
+  // ---------- "OpenAI falsa": transcripción de audios (POST /v1/audio/transcriptions) ----------
+  if (metodo === 'POST' && ruta === '/openai/v1/audio/transcriptions') {
+    estado.transcripciones++
+    return responder(res, 200, { text: TRANSCRIPCION })
+  }
+
   // ---------- API ----------
   if (!ruta.startsWith('/api/v1/')) return responder(res, 404, { error: 'Ruta no encontrada' })
   const api = ruta.slice('/api/v1'.length)
@@ -142,6 +162,14 @@ async function atender(req: IncomingMessage, res: ServerResponse) {
 
   if (req.headers.authorization !== `Bearer ${LLAVE}`) {
     return responder(res, 401, { error: 'Invalid API key', type: 'authentication_error', code: 'invalid_credentials' })
+  }
+
+  // Archivos que envían los clientes (fotos y audios): contenido mínimo, con su tipo
+  const archivo = api.match(/^\/archivo\/[^/]+\.(png|ogg)$/)
+  if (metodo === 'GET' && archivo) {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+    res.writeHead(200, { 'Content-Type': archivo[1] === 'png' ? 'image/png' : 'audio/ogg' })
+    return res.end(archivo[1] === 'png' ? png : Buffer.from('OggS-audio-de-prueba'))
   }
 
   if (metodo === 'POST' && api === '/profiles') {

@@ -154,8 +154,10 @@ npx supabase functions deploy
 ```
 
 - Cuando la terminal pregunte si quieres aplicar el cambio en tu proyecto, escribe `y` y Enter.
+- **La app también lo explica:** en **Asistente IA** y en **Configuración** hay un paso a paso para conectar la IA (dónde crear la llave de Anthropic u OpenAI, los comandos para copiar, si la llave ya está guardada y un botón **Probar la IA**). La llave nunca se escribe en la app ni llega al navegador.
 - ¿Prefieres OpenAI? Usa `npx supabase secrets set OPENAI_API_KEY=tu-llave-de-openai`. Con una llave basta.
 - Si cargas las dos, se usa Anthropic. Para elegir OpenAI: `npx supabase secrets set IA_PROVEEDOR=openai`.
+- **Fotos y audios:** la IA mira las fotos que envía el cliente (con cualquiera de las dos llaves) y entiende sus audios. Los audios los convierte a texto OpenAI, así que **para los audios hace falta `OPENAI_API_KEY` aunque uses Anthropic**. La transcripción queda guardada y se ve en el chat. Sin esa llave, la IA le pide al cliente que escriba o pasa el chat a una persona.
 
 Abre la pantalla **Canales**: en "Conexión con Zernio" debe decir **"Funciona"**. (Así se marca la misión 2 de la guía.)
 

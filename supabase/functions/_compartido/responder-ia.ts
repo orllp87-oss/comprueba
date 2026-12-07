@@ -13,7 +13,8 @@
  * conversación (la base de datos lo vuelve a comprobar justo antes de enviar).
  */
 import { despachar, type DatosEnvio } from './envio.ts'
-import { mensajeDeError, preguntarIA, textoDe, type FilaMensaje } from './ia.ts'
+import { mensajeDeError, preguntarIA } from './ia.ts'
+import { prepararMedios, type FilaConMedios } from './medios.ts'
 import { llamar, type Admin } from './zernio.ts'
 
 /** Deja una tarea corriendo después de responder la petición. */
@@ -37,19 +38,29 @@ export async function responderConIA(admin: Admin, conversacionId: number, mensa
     negocioId = contexto.negocio_id
 
     // 2) Pedir la respuesta a la IA
-    const historial = (contexto.mensajes ?? []) as FilaMensaje[]
+    //    Se leen los últimos mensajes con sus adjuntos: las fotos del cliente se le pasan
+    //    a la IA y los audios se transcriben (ver medios.ts)
+    const { data: filas } = await admin
+      .from('mensajes')
+      .select('id, zernio_message_id, direccion, texto, adjuntos')
+      .eq('conversacion_id', conversacionId)
+      .neq('estado', 'fallo')
+      .order('creado_en', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(20)
+    const { lineas, imagenes } = await prepararMedios(admin, conversacionId, ((filas ?? []) as FilaConMedios[]).reverse())
     const pedido = [
       `Canal: ${contexto.plataforma}`,
       `Nombre del cliente: ${contexto.contacto ?? 'sin nombre'}`,
       '',
       '<conversacion>',
-      ...historial.map((m) => `${m.direccion === 'entrante' ? 'Cliente' : 'Negocio'}: ${textoDe(m)}`),
+      ...lineas,
       '</conversacion>',
       '',
       'Escribe el siguiente mensaje del negocio para este cliente.',
     ].join('\n')
     const conTraspaso = contexto.traspaso !== false
-    const respuesta = await preguntarIA(instrucciones(String(contexto.negocio ?? 'el negocio'), String(contexto.instrucciones ?? ''), conTraspaso), pedido)
+    const respuesta = await preguntarIA(instrucciones(String(contexto.negocio ?? 'el negocio'), String(contexto.instrucciones ?? ''), conTraspaso), pedido, imagenes)
     // Si la IA empieza con la marca, el chat pasa a una persona después de enviar el mensaje
     const traspaso = conTraspaso && respuesta.includes(MARCA_TRASPASO)
     const texto = respuesta.replaceAll(MARCA_TRASPASO, '').trim()
@@ -101,6 +112,7 @@ Cómo debe ser la respuesta:
 - En el mismo idioma en que escribe el cliente.
 - Corta: de 1 a 3 frases, con tono cercano y profesional, como un mensaje de chat. Sin formato Markdown.
 - Responde a lo último que preguntó o pidió el cliente.
+- Si el cliente envió una foto, la tienes adjunta: mírala y responde según lo que muestra. Si envió un audio, su transcripción está en el historial. Si aparece un archivo "que no se pudo leer", no adivines su contenido: pídele al cliente que te lo cuente por escrito o dile que una persona lo revisará.
 - No inventes precios, fechas, existencias ni promesas. Si el dato no está en lo que te indicó el negocio ni en la conversación, dile al cliente que una persona del equipo se lo confirmará en breve.
 - Si el cliente pide hablar con una persona, dile que alguien del equipo lo atenderá en breve.
 ${conTraspaso ? `- Cuando el cliente pida hablar con una persona, tenga un reclamo, o no puedas responderle con los datos que tienes, empieza tu mensaje con ${MARCA_TRASPASO} (así el equipo recibe el aviso y continúa el chat). En los demás casos no uses esa marca.\n` : ''}

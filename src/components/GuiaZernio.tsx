@@ -97,7 +97,7 @@ export function GuiaZernio() {
 }
 
 /** Un paso de la guía: número (o visto bueno si ya está listo), título y contenido. */
-function Paso({ numero, titulo, listo, children }: { numero: number; titulo: string; listo?: boolean; children: ReactNode }) {
+export function Paso({ numero, titulo, listo, children }: { numero: number; titulo: string; listo?: boolean; children: ReactNode }) {
   return (
     <li className="flex gap-4" data-paso={numero} data-listo={listo ? 'si' : 'no'}>
       <span
@@ -118,7 +118,7 @@ function Paso({ numero, titulo, listo, children }: { numero: number; titulo: str
 }
 
 /** Texto para copiar (un comando, una dirección o una lista de eventos). */
-function Codigo({ texto }: { texto: string }) {
+export function Codigo({ texto }: { texto: string }) {
   const [copiado, setCopiado] = useState(false)
   async function copiar() {
     try {
@@ -140,7 +140,7 @@ function Codigo({ texto }: { texto: string }) {
   )
 }
 
-function Enlaces({ enlaces }: { enlaces: { texto: string; url: string }[] }) {
+export function Enlaces({ enlaces }: { enlaces: { texto: string; url: string }[] }) {
   return (
     <p className="flex flex-wrap gap-x-5 gap-y-1">
       {enlaces.map((e) => (
@@ -152,7 +152,7 @@ function Enlaces({ enlaces }: { enlaces: { texto: string; url: string }[] }) {
   )
 }
 
-function Estado({ bien, texto }: { bien: boolean; texto: string }) {
+export function Estado({ bien, texto }: { bien: boolean; texto: string }) {
   return (
     <li className="flex items-start gap-2 text-[13px]">
       <span className={`mt-1.5 size-2 shrink-0 rounded-full ${bien ? 'bg-emerald-500' : 'bg-lavado-fuerte'}`} aria-hidden />

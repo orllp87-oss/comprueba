@@ -267,6 +267,9 @@ Lo de arriba son las reglas de app-base. Esto es lo propio de esta app (PRD: MVP
   (`supabase/functions/_compartido/responder-ia.ts`, llamado desde `zernio-webhook`, `zernio-respaldo` e `ia-responder` para la demo).
   "Detener IA" en el chat pone `conversaciones.ia_pausada` y deja la conversación con quien lo pidió. Los mensajes de la IA llevan `mensajes.es_ia`.
   En las pruebas la IA es simulada (`ANTHROPIC_BASE_URL` en `pruebas/funciones.env`).
+- **Fotos y audios:** `supabase/functions/_compartido/medios.ts` descarga los adjuntos del cliente; las fotos van a la IA como imagen y los audios
+  se transcriben con OpenAI (`OPENAI_API_KEY`, también con Anthropic) y quedan en `mensajes.adjuntos[].transcripcion`.
+  La guía para conectar la llave está en `src/components/GuiaIA.tsx` (pantallas Asistente IA y Configuración).
 - **Versión 2 (construida, migración `*_version_2.sql`):** plantillas de WhatsApp (`plantillas_whatsapp`, las trae `zernio-campanas`),
   adjuntos salientes (depósito privado `adjuntos`, ruta `<negocio>/<conversación>/<archivo>`), etiquetas, campañas (`campanas`, se envían
   una sola vez por `POST /v1/broadcasts`), horario y reparto (`ajustes_atencion`), traspaso de la IA (marca `[PERSONA]` en `responder-ia.ts`,

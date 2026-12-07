@@ -5,10 +5,11 @@ import { Boton } from '../components/Boton'
 import { EncabezadoPagina } from '../components/EncabezadoPagina'
 import { Esqueleto } from '../components/EstadoVacio'
 import { RequierePermiso } from '../components/Rutas'
+import { GuiaIA } from '../components/GuiaIA'
 import { Interruptor } from '../components/Interruptor'
 import { Tarjeta } from '../components/Tarjeta'
 import { config } from '../config'
-import { guardarAjustesIA, leerAjustesIA } from '../lib/crm'
+import { guardarAjustesIA, leerAjustesIA, estadoIA } from '../lib/crm'
 import { formatearMomento } from '../lib/formato'
 import { useNegocio } from '../lib/negocio'
 import type { AjustesIA } from '../lib/tipos'
@@ -35,6 +36,12 @@ function ContenidoAsistente() {
   const [instrucciones, setInstrucciones] = useState('')
   const [ocupado, setOcupado] = useState<'estado' | 'guardar' | 'opciones' | null>(null)
   const [resultado, setResultado] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null)
+  /** ¿Hay una llave de IA guardada en Supabase? (null = todavía no se sabe) */
+  const [hayLlave, setHayLlave] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    estadoIA().then((e) => setHayLlave(e.llave_configurada)).catch(() => setHayLlave(null))
+  }, [])
 
   const cargar = useCallback(async () => {
     try {
@@ -102,6 +109,8 @@ function ContenidoAsistente() {
       <EncabezadoPagina titulo={textos.titulo} descripcion={textos.descripcion} />
 
       <div className="space-y-4">
+        {/* Sin llave la IA no puede responder: se avisa arriba y los pasos están al final de la pantalla */}
+        {hayLlave === false && <Aviso tipo="error">{config.textos.guiaIA.faltaLlave}</Aviso>}
         {resultado && <Aviso tipo={resultado.tipo}>{resultado.texto}</Aviso>}
         {ajustes?.activa && ajustes.ultimo_error && (
           <Aviso tipo="error">
@@ -180,6 +189,9 @@ function ContenidoAsistente() {
             </Tarjeta>
           </div>
         )}
+
+        {/* Cómo conectar la llave de Anthropic u OpenAI */}
+        <GuiaIA enAsistente className="" />
       </div>
     </>
   )

@@ -158,6 +158,8 @@ export type Adjunto = {
   /** image, video, audio, file, sticker, reaction... */
   tipo: string
   url?: string | null
+  /** Audio del cliente convertido a texto por la IA. */
+  transcripcion?: string
   /** Archivo enviado por el equipo: su ruta en el depósito "adjuntos". */
   ruta?: string
   mime?: string
