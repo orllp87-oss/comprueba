@@ -8,16 +8,17 @@ import { RequierePermiso } from '../components/Rutas'
 import { Interruptor } from '../components/Interruptor'
 import { Tarjeta } from '../components/Tarjeta'
 import { config } from '../config'
-import { guardarAjustesIA, leerAjustesIA } from '../lib/crm'
+import { guardarAjustesIA, leerAjustesIA, leerEstadoIA } from '../lib/crm'
 import { formatearMomento } from '../lib/formato'
 import { useNegocio } from '../lib/negocio'
-import type { AjustesIA } from '../lib/tipos'
+import type { AjustesIA, EstadoIA } from '../lib/tipos'
 
 /**
  * Asistente IA: la IA que responde sola a los clientes.
  *  - El Dueño la enciende o la apaga y le escribe qué debe saber del negocio.
  *  - La respuesta la genera y la envía el servidor (supabase/functions):
  *    la llave de la IA nunca llega al navegador.
+ *  - La tarjeta "Conexión con la IA" dice si la llave ya está guardada y cómo conectarla.
  *  - En cada chat hay un botón "Detener IA" para que una persona tome la conversación.
  */
 export function Asistente() {
@@ -34,6 +35,8 @@ function ContenidoAsistente() {
   const [ajustes, setAjustes] = useState<AjustesIA | null>(null)
   const [instrucciones, setInstrucciones] = useState('')
   const [ocupado, setOcupado] = useState<'estado' | 'guardar' | 'opciones' | null>(null)
+  // Conexión con la IA: undefined = revisando, null = no se pudo revisar
+  const [conexion, setConexion] = useState<EstadoIA | null | undefined>(undefined)
   const [resultado, setResultado] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null)
 
   const cargar = useCallback(async () => {
@@ -50,6 +53,20 @@ function ContenidoAsistente() {
     setAjustes(null)
     cargar()
   }, [cargar])
+
+  /** Pregunta al servidor si ya hay una llave de IA guardada. */
+  const revisarConexion = useCallback(async () => {
+    setConexion(undefined)
+    try {
+      setConexion(await leerEstadoIA())
+    } catch {
+      setConexion(null)
+    }
+  }, [])
+
+  useEffect(() => {
+    revisarConexion()
+  }, [revisarConexion])
 
   /** Guarda y vuelve a leer. `activa` cambia el interruptor; las instrucciones se guardan siempre. */
   async function guardar(activa: boolean, que: 'estado' | 'guardar') {
@@ -86,6 +103,8 @@ function ContenidoAsistente() {
   function alternar() {
     if (!ajustes) return
     if (!ajustes.activa) {
+      // Sin llave la IA no podría responder: se avisa antes de encenderla
+      if (conexion && !conexion.configurada) return setResultado({ tipo: 'error', texto: textos.encenderSinLlave })
       if (!instrucciones.trim()) return setResultado({ tipo: 'error', texto: textos.sinInstrucciones })
       if (!window.confirm(textos.confirmarEncender)) return
     }
@@ -103,6 +122,7 @@ function ContenidoAsistente() {
 
       <div className="space-y-4">
         {resultado && <Aviso tipo={resultado.tipo}>{resultado.texto}</Aviso>}
+        {conexion && !conexion.configurada && <Aviso tipo="error">{textos.avisoSinLlave}</Aviso>}
         {ajustes?.activa && ajustes.ultimo_error && (
           <Aviso tipo="error">
             {textos.problema} {ajustes.ultimo_error}
@@ -169,15 +189,52 @@ function ContenidoAsistente() {
               </Tarjeta>
             </div>
 
-            {/* Cómo funciona */}
-            <Tarjeta className="lg:col-span-2">
-              <h2 className="text-[21px] font-semibold tracking-tight">{textos.tituloComo}</h2>
-              <ul className="mt-4 space-y-3 text-[15px] leading-relaxed text-tinta-suave">
-                {textos.como.map((linea) => (
-                  <li key={linea}>{linea}</li>
-                ))}
-              </ul>
-            </Tarjeta>
+            <div className="space-y-4 lg:col-span-2">
+              {/* Conexión con la IA: ¿está la llave? y cómo conectarla */}
+              <Tarjeta>
+                <h2 className="text-[21px] font-semibold tracking-tight">{textos.tituloConexion}</h2>
+                <p className="mt-1 text-[15px] text-tinta-suave">{textos.descripcionConexion}</p>
+                {conexion === undefined ? (
+                  <div className="mt-5"><Esqueleto filas={1} alto="h-10" /></div>
+                ) : (
+                  <>
+                    <dl className="mt-5">
+                      <dt className="text-[13px] text-tinta-suave">{textos.etiquetaLlave}</dt>
+                      <dd className="mt-1 flex items-start gap-2 text-[15px] font-medium" data-ia-llave={conexion?.configurada ?? 'sin-revisar'}>
+                        <span className={`mt-[7px] size-2 shrink-0 rounded-full ${conexion?.configurada ? 'bg-emerald-500' : 'bg-lavado-fuerte'}`} aria-hidden />
+                        <span>{conexion === null ? textos.llaveSinRevisar : conexion.configurada ? textos.llaveLista : textos.llaveFalta}</span>
+                      </dd>
+                      {conexion?.proveedor && (
+                        <p className="mt-1 pl-4 text-[13px] leading-relaxed text-tinta-suave">{textos.proveedores[conexion.proveedor]}</p>
+                      )}
+                    </dl>
+                    {!conexion?.configurada && (
+                      <>
+                        <h3 className="mt-6 text-[15px] font-semibold">{textos.tituloPasos}</h3>
+                        <ol className="mt-3 list-decimal space-y-2 pl-5 text-[15px] leading-relaxed text-tinta-suave">
+                          {textos.pasos.map((paso) => (
+                            <li key={paso}>{paso}</li>
+                          ))}
+                        </ol>
+                        <div className="mt-5">
+                          <Boton variante="secundario" tamano="chico" onClick={revisarConexion}>{textos.revisar}</Boton>
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+              </Tarjeta>
+
+              {/* Cómo funciona */}
+              <Tarjeta>
+                <h2 className="text-[21px] font-semibold tracking-tight">{textos.tituloComo}</h2>
+                <ul className="mt-4 space-y-3 text-[15px] leading-relaxed text-tinta-suave">
+                  {textos.como.map((linea) => (
+                    <li key={linea}>{linea}</li>
+                  ))}
+                </ul>
+              </Tarjeta>
+            </div>
           </div>
         )}
       </div>

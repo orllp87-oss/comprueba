@@ -25,6 +25,15 @@ export function hayLlaveIA() {
   return Boolean(Deno.env.get('ANTHROPIC_API_KEY') || Deno.env.get('OPENAI_API_KEY'))
 }
 
+/** Qué IA se va a usar según las llaves guardadas (null si no hay ninguna). */
+export function proveedorIA(): 'anthropic' | 'openai' | null {
+  const hayAnthropic = Boolean(Deno.env.get('ANTHROPIC_API_KEY'))
+  const hayOpenAI = Boolean(Deno.env.get('OPENAI_API_KEY'))
+  if (!hayAnthropic && !hayOpenAI) return null
+  const preferida = Deno.env.get('IA_PROVEEDOR')?.toLowerCase()
+  return hayOpenAI && (!hayAnthropic || preferida === 'openai') ? 'openai' : 'anthropic'
+}
+
 /**
  * Pregunta a la IA configurada y devuelve el texto de la respuesta
  * ('' si no respondió). Lanza un error si la llamada falla.

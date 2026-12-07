@@ -1,7 +1,7 @@
 import { FunctionsHttpError, type PostgrestError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type {
-  Adjunto, Agente, AjustesAtencion, AjustesIA, Campana, Canal, Contacto, Conversacion, DatosGuia, EstadoZernio, Etapa, Etiqueta,
+  Adjunto, Agente, AjustesAtencion, AjustesIA, Campana, Canal, Contacto, Conversacion, DatosGuia, EstadoIA, EstadoZernio, Etapa, Etiqueta,
   FilaReporteAgentes, FilaReporteConversaciones, Identidad, Mensaje, Oportunidad, Plantilla, ReporteOportunidades, RespuestaRapida,
 } from './tipos'
 
@@ -222,6 +222,11 @@ export async function guardarAjustesIA(
     .from('ajustes_ia')
     .upsert({ negocio_id: negocioId, activa, instrucciones: instrucciones.trim(), ...opciones, actualizado_en: new Date().toISOString() })
   revisar(error)
+}
+
+/** ¿Ya hay una llave de IA guardada en el servidor? (La llave nunca llega al navegador.) */
+export async function leerEstadoIA(): Promise<EstadoIA> {
+  return await funcion<EstadoIA>('ia-conversacion', { accion: 'estado' }, 'No se pudo revisar la conexión con la IA.')
 }
 
 /** Detiene (o reactiva) la IA en una conversación. Al detenerla queda a cargo de quien lo pide. */

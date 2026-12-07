@@ -22,7 +22,7 @@
  */
 import '@supabase/functions-js/edge-runtime.d.ts'
 import { withSupabase } from '@supabase/server'
-import { FALTA_LLAVE_IA, hayLlaveIA, mensajeDeError, preguntarIA, textoDe, type FilaMensaje } from '../_compartido/ia.ts'
+import { FALTA_LLAVE_IA, hayLlaveIA, mensajeDeError, preguntarIA, proveedorIA, textoDe, type FilaMensaje } from '../_compartido/ia.ts'
 
 /** Cuántos mensajes de la conversación lee la IA. */
 const MAX_MENSAJES = 20
@@ -36,6 +36,11 @@ export default {
     }
     const cuerpo = await req.json().catch(() => null)
     const accion = cuerpo?.accion
+    // "estado": la pantalla Asistente IA pregunta si ya hay una llave guardada.
+    // Solo responde sí o no y cuál IA; la llave nunca sale del servidor.
+    if (accion === 'estado') {
+      return Response.json({ configurada: hayLlaveIA(), proveedor: proveedorIA() })
+    }
     if (accion !== 'sugerir' && accion !== 'resumir') {
       return Response.json({ error: 'Acción no reconocida.' }, { status: 400 })
     }

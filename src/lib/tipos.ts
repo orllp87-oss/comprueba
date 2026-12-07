@@ -274,6 +274,12 @@ export type Agente = {
 /** Misiones de la guía de inicio (función datos_guia). */
 export type DatosGuia = Record<string, boolean>
 
+/** Estado de la conexión con la IA (función del servidor ia-conversacion, acción "estado"). */
+export type EstadoIA = {
+  configurada: boolean
+  proveedor: 'anthropic' | 'openai' | null
+}
+
 /** Estado de la conexión con Zernio (función del servidor zernio-canales). */
 export type EstadoZernio = {
   llave_configurada: boolean
