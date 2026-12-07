@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+/*
+  Colores de la marca.
+  Los valores reales vienen de src/config.ts (ver src/lib/tema.ts).
+  Gracias a esto puedes usar clases como: bg-primario, text-primario,
+  bg-menu, text-menu-texto, bg-primario/10 (con transparencia), etc.
+*/
+@theme inline {
+  --color-primario: var(--marca-primario);
+  --color-primario-texto: var(--marca-primario-texto);
+  --color-secundario: var(--marca-secundario);
+  --color-fondo: var(--marca-fondo);
+  --color-menu: var(--marca-menu);
+  --color-menu-texto: var(--marca-menu-texto);
+}
+
+/*
+  Sistema de diseño (igual en todas las apps de Viviendo de IA).
+  Estilo limpio y luminoso: mucho espacio en blanco, tarjetas sin bordes
+  ni sombras, títulos grandes y el color de la marca solo en las acciones.
+
+  Neutros (no cambian por cliente):
+    text-tinta        -> texto principal
+    text-tinta-suave  -> texto secundario
+    bg-lienzo         -> gris muy claro (campos, fondos internos)
+    bg-lavado         -> gris de botones secundarios
+    border-linea      -> líneas finas dentro de listas
+  Formas:
+    rounded-tarjeta   -> esquinas de tarjetas (28px)
+    rounded-control   -> esquinas de campos y opciones del menú (12px)
+*/
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --color-tinta: #1d1d1f;
+  --color-tinta-suave: #6e6e73;
+  --color-lienzo: #f5f5f7;
+  --color-lavado: #e8e8ed;
+  --color-lavado-fuerte: #dcdce1;
+  --color-linea: rgb(0 0 0 / 0.08);
+
+  --radius-tarjeta: 28px;
+  --radius-control: 12px;
+}
+
+@layer base {
+  body {
+    @apply bg-fondo text-tinta antialiased;
+    /* Letras un poco más juntas, como en los productos de Apple */
+    letter-spacing: -0.011em;
+    font-feature-settings: "kern";
+  }
+
+  /* Números con el mismo ancho: las cifras quedan alineadas en tablas y tarjetas */
+  .cifras {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Foco visible para quien navega con teclado */
+  :focus-visible {
+    outline: 2px solid var(--marca-primario);
+    outline-offset: 2px;
+  }
+}

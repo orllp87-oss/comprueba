@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360" role="img" aria-label="Foto de ejemplo de un producto">
+  <rect width="480" height="360" fill="#F5F5F7"/>
+  <rect x="150" y="90" width="180" height="180" rx="28" fill="#E8E8ED"/>
+  <rect x="186" y="126" width="108" height="108" rx="20" fill="#7A0BC0" opacity="0.85"/>
+  <circle cx="240" cy="180" r="26" fill="#FFFFFF"/>
+  <text x="240" y="318" text-anchor="middle" font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="20" fill="#6E6E73">Foto de ejemplo</text>
+</svg>

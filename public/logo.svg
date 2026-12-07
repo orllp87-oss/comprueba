@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="150 390 940 440" fill="none">
+  <!-- Logo VIA - Viviendo de IA (recreado en vector a partir del logo oficial) -->
+  <defs>
+    <linearGradient id="viaOscuro" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7A0BC0"/>
+      <stop offset="1" stop-color="#3E0670"/>
+    </linearGradient>
+    <linearGradient id="viaBrillo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5E0399"/>
+      <stop offset="0.6" stop-color="#A100F2"/>
+      <stop offset="1" stop-color="#B845F5"/>
+    </linearGradient>
+    <linearGradient id="viaPierna" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#A100F2"/>
+      <stop offset="1" stop-color="#B845F5"/>
+    </linearGradient>
+    <linearGradient id="viaA" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6A00A8"/>
+      <stop offset="1" stop-color="#5A0396"/>
+    </linearGradient>
+  </defs>
+  <!-- V: brazo izquierdo -->
+  <polygon points="165,505 288,505 445,812 323,812" fill="url(#viaOscuro)"/>
+  <!-- V: brazo derecho -->
+  <polygon points="540,505 653,505 445,812 325,812 390,700" fill="url(#viaBrillo)"/>
+  <!-- Tilde -->
+  <polygon points="700,404 834,404 768,489 639,489" fill="url(#viaBrillo)"/>
+  <!-- A: brazo izquierdo -->
+  <polygon points="752,503 888,503 674,813 530,813" fill="url(#viaA)"/>
+  <!-- A: pierna derecha -->
+  <polygon points="888,503 1076,812 935,812 818,613" fill="url(#viaPierna)"/>
+</svg>
