@@ -19,10 +19,10 @@ const TAMANOS = {
 const PANTALLAS: Partial<Record<Rol, string[]>> = {
   dueno: [
     '/', '/conversaciones/{chat}', '/contactos', '/contactos/{contacto}', '/oportunidades', '/respuestas-rapidas',
-    '/campanas', '/canales', '/reportes', '/primeros-pasos', '/asistente', '/atencion', '/equipo', '/configuracion',
+    '/campanas', '/canales', '/reportes', '/primeros-pasos', '/asistente', '/atencion', '/conexiones', '/equipo', '/configuracion',
   ],
   agente: ['/', '/conversaciones/{chat}', '/contactos', '/contactos/{contacto}', '/oportunidades', '/reportes', '/configuracion'],
-  otro: ['/', '/canales', '/campanas', '/atencion', '/equipo'],
+  otro: ['/', '/canales', '/campanas', '/atencion', '/conexiones', '/equipo'],
 }
 
 /** Conversación de ejemplo n.º 2: Instagram, del agente 1, sin mensajes por leer (abrirla no cambia nada). */

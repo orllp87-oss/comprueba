@@ -50,6 +50,8 @@ type Estado = {
   ia: { pedidos: { system: string; pedido: string; imagenes: number }[]; falla: boolean; respuesta: string | null }
   /** Audios que se pidieron transcribir a la "OpenAI falsa" */
   transcripciones: number
+  /** Avisos (webhooks) que envió el CRM a "otra app": cuerpo tal como llegó y cabeceras */
+  avisos: { crudo: string; cabeceras: Record<string, string>; cuerpo: unknown }[]
   /** Plantillas de WhatsApp que devuelve GET /whatsapp/templates */
   plantillas: unknown[]
   /** Envíos masivos creados con POST /broadcasts */
@@ -65,7 +67,7 @@ export const TRANSCRIPCION = 'Quiero una torta para el sábado'
 const vacio = (): Estado => ({
   cuentas: [], conversaciones: [], mensajes: [], forzadas: [], cuentasConFalla: [], idempotencia: {}, registro: [],
   ia: { pedidos: [], falla: false, respuesta: null },
-  plantillas: [], campanas: [], transcripciones: 0,
+  plantillas: [], campanas: [], transcripciones: 0, avisos: [],
 })
 
 let estado = vacio()
@@ -74,6 +76,8 @@ async function leerCuerpo(req: IncomingMessage): Promise<unknown> {
   const partes: Buffer[] = []
   for await (const parte of req) partes.push(parte as Buffer)
   const texto = Buffer.concat(partes).toString('utf8')
+  // Se guarda también tal como llegó, para comprobar firmas
+  ;(req as IncomingMessage & { crudo?: string }).crudo = texto
   try {
     return texto ? JSON.parse(texto) : null
   } catch {
@@ -146,6 +150,16 @@ async function atender(req: IncomingMessage, res: ServerResponse) {
       content: [{ type: 'text', text: estado.ia.respuesta ?? RESPUESTA_IA }],
       stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
     })
+  }
+
+  // ---------- "Otra app": recibe los avisos del módulo Conexiones ----------
+  if (metodo === 'POST' && ruta === '/otra-app/avisos') {
+    estado.avisos.push({
+      crudo: (req as IncomingMessage & { crudo?: string }).crudo ?? '',
+      cabeceras: Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k, String(v)])),
+      cuerpo,
+    })
+    return consulta.falla ? responder(res, 500, { error: 'La otra app falló' }) : responder(res, 200, { ok: true })
   }
 
   // ---------- "OpenAI falsa": transcripción de audios (POST /v1/audio/transcriptions) ----------

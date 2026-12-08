@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { ActividadExterna } from '../components/ActividadExterna'
 import { Aviso } from '../components/Aviso'
 import { textoIdentidad } from '../components/bandeja/PanelContacto'
 import { EncabezadoPagina } from '../components/EncabezadoPagina'
@@ -159,6 +160,10 @@ function ContenidoFicha() {
               ))}
             </ul>
           )}
+        </Tarjeta>
+
+        <Tarjeta titulo={textos.tituloActividad}>
+          <ActividadExterna contactoId={contacto.id} vacio={textos.sinActividad} />
         </Tarjeta>
 
         <Tarjeta titulo={textos.tituloOportunidades}>

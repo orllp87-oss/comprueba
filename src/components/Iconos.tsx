@@ -6,7 +6,7 @@
  * que para cambiar un ícono en toda la app basta cambiarlo en este archivo.
  */
 import {
-  Bell, ChartColumn, Check, ChevronDown, ChevronLeft, Clock, Copy, Download, Flag, Funnel, Inbox, Info, LayoutGrid, LogOut, Megaphone, Menu, Paperclip, Plus, Radio, Search, Send, SlidersHorizontal, Sparkles, Store, Tag, User, Users, Volume2, VolumeX, X, Zap,
+  Bell, ChartColumn, Check, ChevronDown, ChevronLeft, Clock, Copy, Download, Flag, Funnel, Inbox, Info, LayoutGrid, Link2, LogOut, Megaphone, Menu, Paperclip, Plus, Radio, Search, Send, SlidersHorizontal, Sparkles, Store, Tag, User, Users, Volume2, VolumeX, X, Zap,
   type LucideIcon,
 } from 'lucide-react'
 import { siBluesky, siFacebook, siInstagram, siTelegram, siTiktok, siWhatsapp, siX } from 'simple-icons'
@@ -54,6 +54,7 @@ export const IconoSonidoApagado = icono(VolumeX)
 export const IconoClip = icono(Paperclip)
 export const IconoInfo = icono(Info)
 export const IconoMegafono = icono(Megaphone)
+export const IconoEnlace = icono(Link2)
 export const IconoReloj = icono(Clock)
 export const IconoEtiqueta = icono(Tag)
 

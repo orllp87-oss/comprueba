@@ -10,6 +10,7 @@ import {
 import { formatearFecha, formatearMoneda } from '../../lib/formato'
 import { useNegocio } from '../../lib/negocio'
 import type { Contacto, Conversacion, Identidad, Oportunidad } from '../../lib/tipos'
+import { ActividadExterna } from '../ActividadExterna'
 import { Aviso } from '../Aviso'
 import { Boton } from '../Boton'
 import { Esqueleto } from '../EstadoVacio'
@@ -177,6 +178,9 @@ export function PanelContacto({ conversacion }: Props) {
           )}
         </div>
       </section>
+
+      {/* Lo que otras apps avisaron de este contacto (citas, ventas...). Solo aparece si hay algo. */}
+      <ActividadExterna contactoId={contactoId} titulo={textos.actividad} />
 
       {/* Oportunidad abierta */}
       <section>

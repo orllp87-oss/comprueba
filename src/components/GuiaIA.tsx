@@ -5,7 +5,8 @@ import { estadoIA, leerAjustesIA, probarIA, type EstadoIA } from '../lib/crm'
 import { useNegocio } from '../lib/negocio'
 import { Aviso } from './Aviso'
 import { Boton } from './Boton'
-import { Codigo, Enlaces, Estado, Paso } from './GuiaZernio'
+import { Codigo } from './Codigo'
+import { Enlaces, Estado, Paso } from './GuiaZernio'
 import { Tarjeta } from './Tarjeta'
 
 const textos = config.textos.guiaIA
