@@ -5,7 +5,8 @@ import { estadoZernio, listarCanales } from '../lib/crm'
 import { useNegocio } from '../lib/negocio'
 import type { EstadoZernio } from '../lib/tipos'
 import { Boton } from './Boton'
-import { IconoCheck, IconoCopiar } from './Iconos'
+import { Codigo } from './Codigo'
+import { IconoCheck } from './Iconos'
 import { Tarjeta } from './Tarjeta'
 
 const textos = config.textos.guiaZernio
@@ -97,7 +98,7 @@ export function GuiaZernio() {
 }
 
 /** Un paso de la guía: número (o visto bueno si ya está listo), título y contenido. */
-function Paso({ numero, titulo, listo, children }: { numero: number; titulo: string; listo?: boolean; children: ReactNode }) {
+export function Paso({ numero, titulo, listo, children }: { numero: number; titulo: string; listo?: boolean; children: ReactNode }) {
   return (
     <li className="flex gap-4" data-paso={numero} data-listo={listo ? 'si' : 'no'}>
       <span
@@ -117,30 +118,7 @@ function Paso({ numero, titulo, listo, children }: { numero: number; titulo: str
   )
 }
 
-/** Texto para copiar (un comando, una dirección o una lista de eventos). */
-function Codigo({ texto }: { texto: string }) {
-  const [copiado, setCopiado] = useState(false)
-  async function copiar() {
-    try {
-      await navigator.clipboard.writeText(texto)
-      setCopiado(true)
-      window.setTimeout(() => setCopiado(false), 2000)
-    } catch {
-      /* si el navegador no deja copiar, el texto se puede seleccionar a mano */
-    }
-  }
-  return (
-    <div className="flex items-start gap-2">
-      <pre className="min-w-0 flex-1 overflow-x-auto rounded-control bg-lienzo px-4 py-3 font-mono text-[13px] leading-relaxed whitespace-pre-wrap break-all text-tinta">{texto}</pre>
-      <Boton variante="secundario" tamano="chico" onClick={copiar}>
-        <IconoCopiar className="size-4" />
-        {copiado ? textos.copiado : textos.copiar}
-      </Boton>
-    </div>
-  )
-}
-
-function Enlaces({ enlaces }: { enlaces: { texto: string; url: string }[] }) {
+export function Enlaces({ enlaces }: { enlaces: { texto: string; url: string }[] }) {
   return (
     <p className="flex flex-wrap gap-x-5 gap-y-1">
       {enlaces.map((e) => (
@@ -152,7 +130,7 @@ function Enlaces({ enlaces }: { enlaces: { texto: string; url: string }[] }) {
   )
 }
 
-function Estado({ bien, texto }: { bien: boolean; texto: string }) {
+export function Estado({ bien, texto }: { bien: boolean; texto: string }) {
   return (
     <li className="flex items-start gap-2 text-[13px]">
       <span className={`mt-1.5 size-2 shrink-0 rounded-full ${bien ? 'bg-emerald-500' : 'bg-lavado-fuerte'}`} aria-hidden />

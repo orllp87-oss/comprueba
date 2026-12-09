@@ -4,7 +4,7 @@ import { config } from '../config'
 import { cerrarSesion, useAuth } from '../lib/auth'
 import { useNegocio } from '../lib/negocio'
 import {
-  IconoAjustes, IconoAnterior, IconoBandeja, IconoBandera, IconoCanales, IconoCerrar, IconoChispa, IconoEmbudo, IconoEquipo,
+  IconoAjustes, IconoAnterior, IconoBandeja, IconoBandera, IconoCanales, IconoCerrar, IconoChispa, IconoEmbudo, IconoEnlace, IconoEquipo,
   IconoFlechaAbajo, IconoGrafico, IconoMegafono, IconoPersona, IconoRayo, IconoReloj, IconoSalir,
 } from './Iconos'
 import { Logo } from './Logo'
@@ -31,6 +31,7 @@ const opciones: {
   { ruta: '/primeros-pasos', texto: config.textos.menu.primerosPasos, Icono: IconoBandera, permiso: 'negocio.editar' },
   { ruta: '/asistente', texto: config.textos.menu.asistente, Icono: IconoChispa, permiso: 'negocio.editar' },
   { ruta: '/atencion', texto: config.textos.menu.atencion, Icono: IconoReloj, permiso: 'negocio.editar' },
+  { ruta: '/conexiones', texto: config.textos.menu.conexiones, Icono: IconoEnlace, permiso: 'conexiones.gestionar' },
   { ruta: '/equipo', texto: config.textos.menu.equipo, Icono: IconoEquipo, permiso: 'equipo.ver' },
   { ruta: '/configuracion', texto: config.textos.menu.configuracion, Icono: IconoAjustes },
 ]

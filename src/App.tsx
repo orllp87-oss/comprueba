@@ -37,6 +37,7 @@ const pantallaOportunidades = pantalla(() => import('./pages/Oportunidades'), 'O
 const pantallaRespuestas = pantalla(() => import('./pages/RespuestasRapidas'), 'RespuestasRapidas')
 const pantallaCampanas = pantalla(() => import('./pages/Campanas'), 'Campanas')
 const pantallaAtencion = pantalla(() => import('./pages/Atencion'), 'Atencion')
+const pantallaConexiones = pantalla(() => import('./pages/Conexiones'), 'Conexiones')
 const pantallaCanales = pantalla(() => import('./pages/Canales'), 'Canales')
 const pantallaReportes = pantalla(() => import('./pages/Reportes'), 'Reportes')
 const pantallaPrimerosPasos = pantalla(() => import('./pages/PrimerosPasos'), 'PrimerosPasos')
@@ -57,6 +58,7 @@ const pantallaConfiguracion = pantalla(() => import('./pages/Configuracion'), 'C
  *   /respuestas-rapidas   -> Respuestas rápidas (solo Dueño)
  *   /campanas             -> Campañas y plantillas de WhatsApp (solo Dueño)
  *   /atencion             -> Horario, reparto, recordatorios y etiquetas (solo Dueño)
+ *   /conexiones           -> Llaves de API y avisos a otras apps (solo Dueño)
  *   /canales              -> Canales conectados y Zernio (solo Dueño)
  *   /reportes             -> Reportes
  *   /primeros-pasos       -> Guía de inicio (solo Dueño)
@@ -94,6 +96,7 @@ export default function App() {
                   <Route path="/respuestas-rapidas" element={pantallaRespuestas} />
                   <Route path="/campanas" element={pantallaCampanas} />
                   <Route path="/atencion" element={pantallaAtencion} />
+                  <Route path="/conexiones" element={pantallaConexiones} />
                   <Route path="/canales" element={pantallaCanales} />
                   <Route path="/reportes" element={pantallaReportes} />
                   <Route path="/primeros-pasos" element={pantallaPrimerosPasos} />

@@ -5,6 +5,9 @@
  *  Botones "Sugerir con IA" y "Resumir" del chat.
  *
  *    POST { conversacion_id, accion: 'sugerir' | 'resumir' }
+ *    POST { accion: 'estado' }               -> ¿hay una llave de IA guardada y de qué proveedor?
+ *    POST { accion: 'probar', negocio_id }   -> le hace una pregunta corta a la IA para comprobar
+ *                                              que la llave funciona (solo el Dueño)
  *
  *   • sugerir -> lee los últimos 20 mensajes y los datos del contacto y propone
  *     una respuesta corta en el idioma del cliente. La app la pone en la caja
@@ -22,12 +25,14 @@
  */
 import '@supabase/functions-js/edge-runtime.d.ts'
 import { withSupabase } from '@supabase/server'
-import { FALTA_LLAVE_IA, hayLlaveIA, mensajeDeError, preguntarIA, proveedorIA, textoDe, type FilaMensaje } from '../_compartido/ia.ts'
+import { FALTA_LLAVE_IA, hayLlaveIA, mensajeDeError, preguntarIA, proveedorIA, puedeTranscribir } from '../_compartido/ia.ts'
+import { prepararMedios, type FilaConMedios } from '../_compartido/medios.ts'
+import type { Admin } from '../_compartido/zernio.ts'
 
 /** Cuántos mensajes de la conversación lee la IA. */
 const MAX_MENSAJES = 20
 
-type Fila = FilaMensaje & { creado_en: string }
+type Fila = FilaConMedios & { creado_en: string }
 
 export default {
   fetch: withSupabase({ auth: 'user' }, async (req, ctx) => {
@@ -36,11 +41,29 @@ export default {
     }
     const cuerpo = await req.json().catch(() => null)
     const accion = cuerpo?.accion
-    // "estado": la pantalla Asistente IA pregunta si ya hay una llave guardada.
-    // Solo responde sí o no y cuál IA; la llave nunca sale del servidor.
+
+    // ---------- Guía de configuración (pantallas Asistente IA y Configuración) ----------
+    // Nunca se devuelve la llave: solo si está guardada y de qué proveedor es.
     if (accion === 'estado') {
-      return Response.json({ configurada: hayLlaveIA(), proveedor: proveedorIA() })
+      return Response.json({ llave_configurada: hayLlaveIA(), proveedor: proveedorIA(), audios: puedeTranscribir() })
     }
+    if (accion === 'probar') {
+      // Cada prueba consume un poco de saldo: solo quien administra el negocio
+      const { data: negocios } = await ctx.supabase.rpc('mis_negocios')
+      const negocio = ((negocios ?? []) as { id: string; permisos: string[] }[]).find((n) => n.id === cuerpo?.negocio_id)
+      if (!negocio?.permisos?.includes('negocio.editar')) {
+        return Response.json({ error: 'No tienes permiso para probar la IA.' }, { status: 403 })
+      }
+      if (!hayLlaveIA()) return Response.json({ ok: false, error: FALTA_LLAVE_IA })
+      try {
+        const texto = await preguntarIA('Responde solo con la palabra: listo', 'Di "listo".')
+        return Response.json(texto ? { ok: true, proveedor: proveedorIA() } : { ok: false, error: 'La IA no devolvió una respuesta. Inténtalo de nuevo.' })
+      } catch (error) {
+        console.error('Prueba de la IA:', error)
+        return Response.json({ ok: false, error: mensajeDeError(error) })
+      }
+    }
+
     if (accion !== 'sugerir' && accion !== 'resumir') {
       return Response.json({ error: 'Acción no reconocida.' }, { status: 400 })
     }
@@ -57,7 +80,7 @@ export default {
 
     const { data: mensajes } = await ctx.supabase
       .from('mensajes')
-      .select('direccion, texto, adjuntos, creado_en')
+      .select('id, zernio_message_id, direccion, texto, adjuntos, creado_en')
       .eq('conversacion_id', conversacion.id)
       .neq('estado', 'fallo')
       .order('creado_en', { ascending: false })
@@ -72,7 +95,8 @@ export default {
       return Response.json({ error: FALTA_LLAVE_IA }, { status: 500 })
     }
 
-    // 3) Armar el pedido
+    // 3) Armar el pedido (con las fotos del cliente y la transcripción de sus audios)
+    const { lineas, imagenes } = await prepararMedios(ctx.supabaseAdmin as unknown as Admin, conversacion.id, historial)
     // deno-lint-ignore no-explicit-any
     const datos = conversacion as any
     const negocio = String(datos.negocio?.nombre ?? 'el negocio')
@@ -85,7 +109,7 @@ export default {
       ...(notas ? [`Notas del negocio sobre el cliente: ${notas}`] : []),
       '',
       '<conversacion>',
-      ...historial.map((m) => `${m.direccion === 'entrante' ? 'Cliente' : 'Negocio'}: ${textoDe(m)}`),
+      ...lineas,
       '</conversacion>',
       '',
       accion === 'sugerir'
@@ -95,7 +119,7 @@ export default {
 
     // 4) Preguntar a la IA
     try {
-      const texto = await preguntarIA(instrucciones, pedido)
+      const texto = await preguntarIA(instrucciones, pedido, imagenes)
       if (!texto) {
         return Response.json({ error: 'La IA no devolvió una respuesta. Inténtalo de nuevo.' }, { status: 502 })
       }
@@ -120,6 +144,7 @@ Cómo debe ser la respuesta:
 - En el mismo idioma en que escribe el cliente.
 - Corta: de 1 a 3 frases, con tono cercano y profesional, como un mensaje de chat.
 - Responde a lo último que preguntó o pidió el cliente.
+- Si el cliente envió una foto, la tienes adjunta; si envió un audio, su transcripción está en el historial. Tenlos en cuenta al responder.
 - No inventes precios, fechas, existencias ni promesas que no estén en la conversación. Si falta un dato para responder, pídeselo al cliente o dile que lo vas a confirmar.
 
 Devuelve únicamente el texto del mensaje, sin comillas, sin saludo repetido si ya se saludaron y sin explicaciones.`

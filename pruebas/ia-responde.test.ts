@@ -3,7 +3,7 @@ import {
   admin, conversacionDe, entrar, escenarioNuevo, esperar, eventoRecibido, funcion, limpiar, mensajesDe, unico, USUARIOS, webhook,
   zernioFalso, type Escenario, type Sesion,
 } from './ayuda'
-import { RESPUESTA_IA } from './zernio-falso'
+import { PUERTO, RESPUESTA_IA, TRANSCRIPCION } from './zernio-falso'
 
 /**
  * La IA responde sola a los clientes:
@@ -160,5 +160,29 @@ describe('permisos de la IA', () => {
     const conversacion = await conversacionDe(e)
     expect((await funcion(dueno, 'ia-responder', { conversacion_id: conversacion.id })).estado).toBe(400)
     expect((await funcion({ ...dueno, token: 'no-es-un-token' }, 'ia-responder', { conversacion_id: conversacion.id })).estado).toBe(401)
+  })
+
+  it('mira las fotos del cliente y entiende sus audios (los transcribe y guarda el texto)', async () => {
+    await ajustar(true)
+    const otro = escenarioNuevo(dueno.negocioId, cuenta)
+    // Dirección de los archivos tal como la ve el servidor (el Zernio falso)
+    const archivo = (nombre: string) => `http://host.docker.internal:${PUERTO}/api/v1/archivo/${nombre}`
+    await webhook(eventoRecibido(otro, null, { adjuntos: [{ type: 'audio', url: archivo('nota.ogg'), mimeType: 'audio/ogg' }] }))
+    const conversacion = await esperar(() => conversacionDe(otro))
+    await esperar(async () => (await salientes(conversacion.id)).find((m) => m.estado !== 'enviando'))
+
+    // El audio llegó a la IA como texto y la transcripción quedó guardada en el mensaje
+    const { ia, transcripciones } = await zernioFalso.estado()
+    expect(ia.pedidos.at(-1).pedido).toContain(`[audio del cliente, transcrito: "${TRANSCRIPCION}"]`)
+    const [entrante] = (await mensajesDe(conversacion.id)).filter((m) => m.direccion === 'entrante')
+    expect(entrante.adjuntos[0].transcripcion).toBe(TRANSCRIPCION)
+
+    // Una foto: va adjunta al pedido como imagen. El audio no se vuelve a transcribir.
+    await webhook(eventoRecibido(otro, '¿Tienen una como esta?', { adjuntos: [{ type: 'image', url: archivo('torta.png'), mimeType: 'image/png' }] }))
+    await esperar(async () => (await salientes(conversacion.id)).filter((m) => m.estado !== 'enviando').length === 2)
+    const despues = await zernioFalso.estado()
+    expect(despues.ia.pedidos.at(-1).imagenes).toBe(1)
+    expect(despues.ia.pedidos.at(-1).pedido).toContain('¿Tienen una como esta? [foto del cliente: va adjunta]')
+    expect(despues.transcripciones).toBe(transcripciones)
   })
 })

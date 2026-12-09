@@ -99,11 +99,32 @@ test('Configuración muestra al Dueño el paso a paso para conectar Zernio, con 
   await expect(page).toHaveURL(/\/canales$/)
 })
 
+test('Asistente IA y Configuración muestran al Dueño cómo conectar la llave de la IA y dejan probarla', async ({ page }) => {
+  const guia = config.textos.guiaIA
+  for (const ruta of ['/configuracion', '/asistente']) {
+    await page.goto(ruta)
+    await expect(page.getByRole('heading', { name: guia.titulo })).toBeVisible()
+    for (const paso of Object.values(guia.pasos)) {
+      await expect(page.getByRole('heading', { name: paso.titulo })).toBeVisible()
+    }
+    await expect(page.getByText(/supabase secrets set ANTHROPIC_API_KEY/)).toBeVisible()
+    await expect(page.getByText('supabase secrets set OPENAI_API_KEY=tu-llave-de-openai')).toBeVisible()
+  }
+  // En las pruebas hay una llave guardada (simulada): el paso 2 queda listo y la prueba responde bien
+  const lista = page.locator('[data-guia="ia"]')
+  await expect(lista.locator('[data-paso="2"]')).toHaveAttribute('data-listo', 'si')
+  await expect(lista.getByText(`${guia.pasos.secreto.bien} ${guia.proveedores.anthropic}.`)).toBeVisible()
+  await page.route('**/functions/v1/ia-conversacion', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) }))
+  await lista.getByRole('button', { name: guia.pasos.prueba.boton }).click()
+  await expect(lista.getByText(guia.pasos.prueba.bien)).toBeVisible()
+})
+
 test.describe('como Agente', () => {
   test.use({ storageState: sesion('agente') })
   test('el Agente no ve el paso a paso de Zernio en Configuración', async ({ page }) => {
     await page.goto('/configuracion')
     await expect(page.getByRole('heading', { name: config.textos.configuracion.titulo })).toBeVisible()
     await expect(page.getByRole('heading', { name: config.textos.guiaZernio.titulo })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: config.textos.guiaIA.titulo })).toHaveCount(0)
   })
 })

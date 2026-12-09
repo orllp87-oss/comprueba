@@ -454,6 +454,13 @@ verify_jwt = true
 import_map = "./functions/zernio-campanas/deno.json"
 entrypoint = "./functions/zernio-campanas/index.ts"
 
+# API para conectar con otras apps: se entra con una llave de la pantalla Conexiones, no con sesión
+[functions.api]
+enabled = true
+verify_jwt = false
+import_map = "./functions/api/deno.json"
+entrypoint = "./functions/api/index.ts"
+
 [functions.zernio-adjunto]
 enabled = true
 verify_jwt = true

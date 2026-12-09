@@ -154,8 +154,10 @@ npx supabase functions deploy
 ```
 
 - Cuando la terminal pregunte si quieres aplicar el cambio en tu proyecto, escribe `y` y Enter.
+- **La app también lo explica:** en **Asistente IA** y en **Configuración** hay un paso a paso para conectar la IA (dónde crear la llave de Anthropic u OpenAI, los comandos para copiar, si la llave ya está guardada y un botón **Probar la IA**). La llave nunca se escribe en la app ni llega al navegador.
 - ¿Prefieres OpenAI? Usa `npx supabase secrets set OPENAI_API_KEY=tu-llave-de-openai`. Con una llave basta.
 - Si cargas las dos, se usa Anthropic. Para elegir OpenAI: `npx supabase secrets set IA_PROVEEDOR=openai`.
+- **Fotos y audios:** la IA mira las fotos que envía el cliente (con cualquiera de las dos llaves) y entiende sus audios. Los audios los convierte a texto OpenAI, así que **para los audios hace falta `OPENAI_API_KEY` aunque uses Anthropic**. La transcripción queda guardada y se ve en el chat. Sin esa llave, la IA le pide al cliente que escriba o pasa el chat a una persona.
 
 Abre la pantalla **Canales**: en "Conexión con Zernio" debe decir **"Funciona"**. (Así se marca la misión 2 de la guía.)
 
@@ -280,6 +282,32 @@ Los permisos se aplican en la pantalla **y** en la base de datos (RLS): un agent
 
 Con el **modo demo** se puede probar todo sin Zernio: el WhatsApp de demostración trae dos plantillas de ejemplo y las campañas se marcan como enviadas sin salir a ningún teléfono.
 
+### Conexiones con otras apps
+
+La pantalla **Conexiones** (solo el Dueño) permite que Tratto se hable con tus otras apps de Viviendo de IA y con herramientas como n8n, Make o Zapier. Es un módulo común: todas las apps lo traen igual.
+
+- **Llaves de API.** Crea una llave por cada app que vaya a usar los datos de este negocio, con permiso para leer, escribir o las dos. La llave se muestra una sola vez; en la base de datos queda solo su huella. Se revoca con un clic.
+- **API.** La dirección es `https://TU-PROYECTO.supabase.co/functions/v1/api` y se usa con la cabecera `Authorization: Bearer via_...`:
+
+  | Ruta | Qué hace |
+  | --- | --- |
+  | `GET /contactos` | Busca contactos (`?telefono=`, `?email=`, `?buscar=`) |
+  | `POST /contactos` | Crea o encuentra un contacto por teléfono o correo |
+  | `POST /eventos` | Recibe un aviso de otra app (formato común) |
+  | `GET /actividad` | Avisos recibidos de otras apps (`?contacto_id=`) |
+  | `POST /mensajes` | Envía un mensaje a un contacto por su conversación abierta (`{ telefono, texto }`). Respeta la ventana de cada red; con la cabecera `Idempotency-Key` no se envía dos veces |
+
+- **Avisos a otras apps (webhooks).** Tratto avisa a la dirección que indiques cuando pasa algo: contacto nuevo o actualizado, conversación nueva, mensaje de un cliente, oportunidad nueva, venta ganada o perdida. Cada aviso va firmado (cabecera `X-VIA-Firma`, HMAC-SHA256 del cuerpo con el secreto del aviso) y se reintenta hasta 5 veces si la otra app no responde.
+- **Mismo cliente en todas las apps.** Los avisos traen el contacto con nombre, teléfono y correo. La app que recibe lo reconoce por teléfono o correo; si no existe, lo crea. Lo que otra app avisa de un cliente aparece en su ficha y en el panel del chat ("En otras apps").
+- **Para conectar dos apps:** en la que recibe, crea una llave con permiso para escribir; en la que avisa, crea un aviso con la dirección de la otra terminada en `/eventos` y esa llave. "Enviar prueba" confirma que llega.
+
+Formato de un aviso:
+
+```json
+{ "id": "…", "tipo": "oportunidad.ganada", "app": "tratto", "negocio_id": "…", "creado_en": "…",
+  "datos": { "contacto": { "nombre": "Ana", "telefono": "+593991234567", "email": null }, "titulo": "Venta ganada: Torta", "monto": 40 } }
+```
+
 ### Reportes
 
 Con filtro por mes y exportación a Excel (solo el Dueño):
@@ -379,6 +407,7 @@ supabase/
     zernio-canales/    <- cuentas conectadas y estado de Zernio
     zernio-adjunto/    <- entrega al chat las fotos, audios y documentos entrantes
     zernio-campanas/   <- trae las plantillas de WhatsApp y envía las campañas
+    api/               <- API para otras apps (se entra con una llave de la pantalla Conexiones)
     ia-conversacion/   <- "Sugerir con IA" y "Resumir"
     ia-responder/      <- la IA responde en los canales de demostración
     invitar-miembro/   <- invitaciones del equipo

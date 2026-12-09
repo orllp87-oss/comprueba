@@ -248,7 +248,7 @@ marca/             <- archivos originales de la marca (no se publican)
 Lo de arriba son las reglas de app-base. Esto es lo propio de esta app (PRD: MVP v1).
 
 - **Roles:** `dueno` y `agente`. Permisos: `conversaciones.ver`, `conversaciones.todas`, `respuestas.editar`,
-  `canales.ver`, `reportes.ver`, `campanas.gestionar`, `etiquetas.editar` (más los base). El Agente ve solo sus conversaciones y las sin asignar (RLS).
+  `canales.ver`, `reportes.ver`, `campanas.gestionar`, `etiquetas.editar`, `conexiones.gestionar` (más los base). El Agente ve solo sus conversaciones y las sin asignar (RLS).
 - **Canales:** WhatsApp, Instagram, Facebook, Telegram, X (`twitter`), TikTok y Bluesky. La lista vive en tres sitios que deben coincidir:
   `PLATAFORMAS` en `supabase/functions/_compartido/zernio.ts`, los `check` de la migración `*_mas_canales.sql` y `canalesNombres` en `src/config.ts`
   (más su logo en `IconoCanal`). Las ventanas para responder están en `privado.exigir_ventana` y en `ventanaDeRespuesta` (`src/lib/crm.ts`).
@@ -267,6 +267,14 @@ Lo de arriba son las reglas de app-base. Esto es lo propio de esta app (PRD: MVP
   (`supabase/functions/_compartido/responder-ia.ts`, llamado desde `zernio-webhook`, `zernio-respaldo` e `ia-responder` para la demo).
   "Detener IA" en el chat pone `conversaciones.ia_pausada` y deja la conversación con quien lo pidió. Los mensajes de la IA llevan `mensajes.es_ia`.
   En las pruebas la IA es simulada (`ANTHROPIC_BASE_URL` en `pruebas/funciones.env`).
+- **Conexiones (módulo común, va igual en app-base):** migración `*_conexiones.sql` (llaves de API con huella, `webhooks_salientes`,
+  `eventos_salientes`, `entregas_webhook`, `actividad_externa`), función `supabase/functions/api/` (se entra con `Authorization: Bearer via_...`),
+  pantalla `src/pages/Conexiones.tsx` y componente `ActividadExterna`. Para avisar algo: `perform privado.emitir_evento(negocio, 'tipo', datos)`
+  con `datos.contacto = { nombre, telefono, email }`. Lo propio de Tratto está en `*_conexiones_tratto.sql` (sus eventos,
+  `conexion_vincular_contacto` y `zernio_preparar_envio_api` para `POST /mensajes`). Permiso: `conexiones.gestionar`.
+- **Fotos y audios:** `supabase/functions/_compartido/medios.ts` descarga los adjuntos del cliente; las fotos van a la IA como imagen y los audios
+  se transcriben con OpenAI (`OPENAI_API_KEY`, también con Anthropic) y quedan en `mensajes.adjuntos[].transcripcion`.
+  La guía para conectar la llave está en `src/components/GuiaIA.tsx` (pantallas Asistente IA y Configuración).
 - **Versión 2 (construida, migración `*_version_2.sql`):** plantillas de WhatsApp (`plantillas_whatsapp`, las trae `zernio-campanas`),
   adjuntos salientes (depósito privado `adjuntos`, ruta `<negocio>/<conversación>/<archivo>`), etiquetas, campañas (`campanas`, se envían
   una sola vez por `POST /v1/broadcasts`), horario y reparto (`ajustes_atencion`), traspaso de la IA (marca `[PERSONA]` en `responder-ia.ts`,

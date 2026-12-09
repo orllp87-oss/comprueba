@@ -85,7 +85,14 @@ test('WhatsApp pasadas las 24 horas: se envía una plantilla aprobada', async ({
 })
 
 test('archivos: se adjunta una foto, se envía y queda en el chat', async ({ page }) => {
-  const id = await simularMensaje(`Archivo ${Date.now()}`)
+  // El simulador elige la red al azar: se busca una que acepte archivos con texto
+  // (TikTok solo admite una imagen sin texto y Bluesky no admite archivos)
+  let id = 0
+  for (let intento = 0; intento < 20; intento++) {
+    id = await simularMensaje(`Archivo ${Date.now()}`)
+    const { data } = await admin().from('conversaciones').select('plataforma').eq('id', id).single()
+    if (data && !['tiktok', 'bluesky'].includes(data.plataforma)) break
+  }
   await page.goto(`/conversaciones/${id}`)
   await expect(page.locator('[data-direccion="entrante"]')).toHaveCount(1)
 

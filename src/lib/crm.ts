@@ -1,7 +1,7 @@
 import { FunctionsHttpError, type PostgrestError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type {
-  Adjunto, Agente, AjustesAtencion, AjustesIA, Campana, Canal, Contacto, Conversacion, DatosGuia, EstadoIA, EstadoZernio, Etapa, Etiqueta,
+  Adjunto, Agente, AjustesAtencion, AjustesIA, Campana, Canal, Contacto, Conversacion, DatosGuia, EstadoZernio, Etapa, Etiqueta,
   FilaReporteAgentes, FilaReporteConversaciones, Identidad, Mensaje, Oportunidad, Plantilla, ReporteOportunidades, RespuestaRapida,
 } from './tipos'
 
@@ -224,15 +224,24 @@ export async function guardarAjustesIA(
   revisar(error)
 }
 
-/** ¿Ya hay una llave de IA guardada en el servidor? (La llave nunca llega al navegador.) */
-export async function leerEstadoIA(): Promise<EstadoIA> {
-  return await funcion<EstadoIA>('ia-conversacion', { accion: 'estado' }, 'No se pudo revisar la conexión con la IA.')
-}
-
 /** Detiene (o reactiva) la IA en una conversación. Al detenerla queda a cargo de quien lo pide. */
 export async function pausarIA(conversacionId: number, pausar: boolean) {
   revisar((await supabase.rpc('pausar_ia', { p_conversacion: conversacionId, p_pausar: pausar })).error)
 }
+
+/** ¿Hay una llave de IA guardada en Supabase, y de qué proveedor? (nunca se devuelve la llave) */
+export type EstadoIA = {
+  llave_configurada: boolean
+  proveedor: 'anthropic' | 'openai' | null
+  /** ¿Puede transcribir audios? (necesita la llave de OpenAI) */
+  audios: boolean
+}
+
+export const estadoIA = () => funcion<EstadoIA>('ia-conversacion', { accion: 'estado' }, 'No se pudo consultar el estado de la IA.')
+
+/** Le hace una pregunta corta a la IA para comprobar que la llave funciona. */
+export const probarIA = (negocioId: string) =>
+  funcion<{ ok: boolean; error?: string }>('ia-conversacion', { accion: 'probar', negocio_id: negocioId }, 'No se pudo probar la IA.')
 
 // ---------------------------------------------------------------
 // IA para el equipo (siempre con revisión humana)
